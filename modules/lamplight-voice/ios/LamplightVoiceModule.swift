@@ -45,7 +45,9 @@ actor VoiceEngine {
   func load() throws {
     if model != nil { return }
     guard VoiceFiles.complete() else { throw AudioModelError.modelLoadFailed(modelId: "kokoro", reason: "files not downloaded") }
-    let m = try KokoroTTSModel.load(directory: VoiceFiles.folder)
+    let m: KokoroTTSModel
+    do { m = try KokoroTTSModel.load(directory: VoiceFiles.folder) }
+    catch { throw AudioModelError.modelLoadFailed(modelId: "kokoro", reason: "the voice model would not open: \(error.localizedDescription)") }
     if !words.isEmpty { m.addPronunciations(words) }
     try? m.warmUp()
     model = m
@@ -84,8 +86,8 @@ enum WAV {
 }
 
 enum VoiceFiles {
-  // Kokoro-82M (Apache 2.0), CoreML conversion by aufklarer, pinned to one revision.
-  static let revision = "f8ff771e4cab0bb3368e8af3a090a7e847485401"
+  // Kokoro-82M (Apache 2.0), CoreML conversion by aufklarer. Sizes below are for progress only.
+  static let revision = "main"
   static let repo = "https://huggingface.co/aufklarer/Kokoro-82M-CoreML/resolve/"
   static let files: [(String, Int64)] = [
     ("kokoro_5s.mlmodelc/analytics/coremldata.bin", 243),
@@ -115,9 +117,10 @@ enum VoiceFiles {
 
   static var folder: URL {
     let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-    return base.appendingPathComponent("lamplight-voice/kokoro-" + String(revision.prefix(8)), isDirectory: true)
+    return base.appendingPathComponent("lamplight-voice/kokoro-1", isDirectory: true)
   }
   static var marker: URL { folder.appendingPathComponent(".complete") }
+  static func gotMarker(_ path: String) -> URL { folder.appendingPathComponent(".got/" + path.replacingOccurrences(of: "/", with: "_")) }
 
   static func complete() -> Bool { FileManager.default.fileExists(atPath: marker.path) }
 
@@ -136,35 +139,41 @@ enum VoiceFiles {
     var done: Int64 = 0
     for (path, size) in files {
       let dest = folder.appendingPathComponent(path)
-      if sizeOf(dest) == size { done += size; progress(done, totalBytes); continue }
+      let got = gotMarker(path)
+      if fm.fileExists(atPath: got.path) && sizeOf(dest) > 0 { done += size; progress(done, totalBytes); continue }
       try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try fm.createDirectory(at: got.deletingLastPathComponent(), withIntermediateDirectories: true)
       let base = done
-      let tmp = try await fetch(path: path) { got in progress(base + min(got, size), totalBytes) }
+      let (tmp, expected) = try await fetch(path: path) { n in progress(base + min(n, size), totalBytes) }
       _ = try? fm.removeItem(at: dest)
       try fm.moveItem(at: tmp, to: dest)
-      guard sizeOf(dest) == size else {
+      let have = sizeOf(dest)
+      guard have > 0, expected <= 0 || have == expected else {
         _ = try? fm.removeItem(at: dest)
-        throw AudioModelError.modelLoadFailed(modelId: "kokoro", reason: "\(path) came down the wrong size")
+        throw AudioModelError.modelLoadFailed(modelId: "kokoro", reason: "\(path) was cut off (\(have) of \(expected) bytes)")
       }
+      try Data().write(to: got)
       done += size
       progress(done, totalBytes)
     }
     try Data().write(to: marker)
   }
 
-  private static func fetch(path: String, onBytes: @escaping (Int64) -> Void) async throws -> URL {
+  private static func fetch(path: String, onBytes: @escaping (Int64) -> Void) async throws -> (URL, Int64) {
     let url = URL(string: repo + revision + "/" + path)!
-    return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<URL, Error>) in
+    return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<(URL, Int64), Error>) in
       var timer: Timer?
       let task = URLSession.shared.downloadTask(with: url) { tmp, response, error in
         DispatchQueue.main.async { timer?.invalidate() }
         if let error { return cont.resume(throwing: error) }
         guard let tmp, let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-          return cont.resume(throwing: AudioModelError.modelLoadFailed(modelId: "kokoro", reason: "download of \(path) failed"))
+          let code = (response as? HTTPURLResponse)?.statusCode ?? 0
+          return cont.resume(throwing: AudioModelError.modelLoadFailed(modelId: "kokoro", reason: "download of \(path) failed (HTTP \(code))"))
         }
+        let expected = http.expectedContentLength
         // the system deletes `tmp` when this returns, so move it first
         let keep = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        do { try FileManager.default.moveItem(at: tmp, to: keep); cont.resume(returning: keep) }
+        do { try FileManager.default.moveItem(at: tmp, to: keep); cont.resume(returning: (keep, expected)) }
         catch { cont.resume(throwing: error) }
       }
       DispatchQueue.main.async {

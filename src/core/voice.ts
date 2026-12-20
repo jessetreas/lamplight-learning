@@ -41,7 +41,7 @@ let dir: Directory | null = null;
 let player: AudioPlayer | null = null;
 
 // ---- the voice model: download once, then ready ----
-export type VoiceState = { phase: 'web' | 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; done: number; total: number };
+export type VoiceState = { phase: 'web' | 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; done: number; total: number; error?: string };
 let state: VoiceState = { phase: Platform.OS === 'web' ? 'web' : Native.available ? (Native.isDownloaded() ? 'loading' : 'missing') : 'missing', done: 0, total: Native.downloadSize() };
 const watchers = new Set<(s: VoiceState) => void>();
 const publish = (s: Partial<VoiceState>) => { state = { ...state, ...s }; watchers.forEach(f => { try { f(state); } catch {} }); };
@@ -54,12 +54,12 @@ export function prepareVoices(): Promise<void> {
   if (Platform.OS === 'web' || !Native.available) return Promise.resolve();
   if (state.phase === 'ready') return Promise.resolve();
   if (preparing) return preparing;
-  publish({ phase: Native.isDownloaded() ? 'loading' : 'downloading' });
+  publish({ phase: Native.isDownloaded() ? 'loading' : 'downloading', error: undefined });
   const off = Native.onProgress((done, total) => publish({ done, total, phase: done >= total ? 'loading' : 'downloading' }));
   preparing = Native.prepare()
     .then(() => Native.addWords(NAME_SOUNDS))
     .then(() => publish({ phase: 'ready', done: state.total, total: state.total }))
-    .catch(() => publish({ phase: 'error' }))
+    .catch((e: any) => publish({ phase: 'error', error: String(e?.message ?? e).slice(0, 160) }))
     .finally(() => { off(); preparing = null; });
   return preparing;
 }

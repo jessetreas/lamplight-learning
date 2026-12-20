@@ -63,7 +63,7 @@ export default function App() {
   useEffect(() => { if (child) setNameSound(child.name, child.sayAs); }, [child?.id, child?.name, child?.sayAs]);
   useEffect(() => {
     const t = setInterval(() => { if (AppState.currentState === 'active') logMinute(); }, 60000);
-    const sub = AppState.addEventListener('change', st => { if (st !== 'active') { stopVoice(); stopListening(); } });
+    const sub = AppState.addEventListener('change', st => { if (st !== 'active') { stopVoice(); stopListening(); } else prepareVoices(); });
     // the weekly report reminder opens the reports, behind the grown-ups check
     const n = Notifications.addNotificationResponseReceivedListener(r => { if ((r.notification.request.content.data as any)?.type === 'report') setRoute({ name: 'gate' }); });
     return () => { clearInterval(t); sub.remove(); n.remove(); };

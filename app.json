@@ -49,11 +49,11 @@
       "expo-iap",
       "./plugins/withoutPush.js"
     ],
-    "backgroundColor": "#ffd6e8",
+    "backgroundColor": "#1a2350",
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#ffd6e8"
+      "backgroundColor": "#1a2350"
     }
   }
 }
