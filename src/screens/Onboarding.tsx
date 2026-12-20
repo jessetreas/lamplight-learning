@@ -205,7 +205,7 @@ function Wrap({ bg, children }: { bg: any; children: React.ReactNode }) {
     <View style={{ flex: 1, backgroundColor: '#ece6ff' }}>
       <Image source={bg} style={StyleSheet.absoluteFill} resizeMode="cover" blurRadius={6} />
       <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(40,24,80,0.18)' }]} />
-      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 30 * s }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
+      <ScrollView contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 30 * s }} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>{children}</ScrollView>
     </View>
   );
 }

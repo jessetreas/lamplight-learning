@@ -36,6 +36,8 @@ export type Child = {
   voice: VoiceId;
   /** how the name sounds, typed by a parent ("Lee-eye-lah"); empty uses the built-in list */
   sayAs?: string;
+  /** stories and reading passages: auto = read aloud through 2nd grade, child reads from 3rd grade on */
+  readAloud?: 'auto' | 'always' | 'never';
   created: string;
   plan: Plan;
   /** level id -> result */
@@ -55,6 +57,8 @@ export type JournalEntry = { id: string; day: string; prompt: string; subject: s
 export type Settings = {
   /** subscription is active, or unlocked by an offer code (Apple tells us either way) */
   unlocked: boolean;
+  /** a Lamplight family code redeemed on this iPad */
+  code?: string;
   /** grown-up mode for the read-aloud check: grown-up taps right/wrong instead of the microphone */
   grownupCheck: boolean;
   dev: boolean;

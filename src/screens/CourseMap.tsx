@@ -11,6 +11,7 @@ import { useScale } from '../ui/Kit';
 import { Lock, Star } from '../ui/Icons';
 import { useWorld } from '../ui/worldArt';
 import { F } from '../ui/theme';
+import { canTestOut, testId } from '../paths/testOut';
 import { helpId, skillOf, struggling } from '../skills/help';
 
 export default function CourseMap({ subject, onPlay, onHome }: { subject: SubjectId; onPlay: (levelId: string) => void; onHome: () => void }) {
@@ -25,6 +26,7 @@ export default function CourseMap({ subject, onPlay, onHome }: { subject: Subjec
     for (const st of list.filter(x => x.quarter === q)) { if (!m.has(st.week)) m.set(st.week, []); m.get(st.week)!.push(st); }
     return [...m.entries()];
   }, [list, q]);
+  const testable = useMemo(() => new Set(weeks.map(([w]) => w).filter(w => canTestOut(child!, subject, w))), [weeks, child, subject]);
   const sub = SUBJECTS[subject];
   const startIndex = Math.max(0, weeks.findIndex(([, sts]) => sts.includes(nx!)));
 
@@ -49,6 +51,11 @@ export default function CourseMap({ subject, onPlay, onHome }: { subject: Subjec
             <View style={{ width: 230 * s }}>
               <Text style={{ fontFamily: F.round, fontSize: 18 * s, color: '#6b6282' }}>Week {w}</Text>
               <Text numberOfLines={2} style={{ fontFamily: F.bubble, fontSize: 23 * s, color: p.ink }}>{sts[0].level.title}</Text>
+              {testable.has(w) && (
+                <Pressable onPress={() => onPlay(testId(subject, w))} style={{ alignSelf: 'flex-start', marginTop: 6 * s, backgroundColor: '#fff', borderWidth: 3 * s, borderColor: p.main, borderRadius: 999, paddingVertical: 4 * s, paddingHorizontal: 14 * s }}>
+                  <Text style={{ fontFamily: F.bubble, fontSize: 16 * s, color: p.deep }}>⚡ Test out</Text>
+                </Pressable>
+              )}
               {struggling(child!, skillOf(sts[0].level.id)) && (
                 <Pressable onPress={() => onPlay(helpId(skillOf(sts[0].level.id)))} style={{ alignSelf: 'flex-start', marginTop: 6 * s, backgroundColor: p.main, borderRadius: 999, paddingVertical: 5 * s, paddingHorizontal: 14 * s }}>
                   <Text style={{ fontFamily: F.bubble, fontSize: 16 * s, color: '#fff' }}>💡 Another way</Text>

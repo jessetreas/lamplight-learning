@@ -43,7 +43,7 @@ function connect(): Promise<boolean> {
 
 /** Asks Apple whether a subscription is active. Keeps the last known answer if the store can't be reached. */
 export async function refreshAccess(): Promise<boolean> {
-  if (getState().settings.dev && getState().settings.unlocked) return true;
+  if ((getState().settings.dev || getState().settings.code) && getState().settings.unlocked) return true;
   if (!(await connect()) || !iap) return getState().settings.unlocked;
   try {
     const subs = await iap.getActiveSubscriptions(SKUS);

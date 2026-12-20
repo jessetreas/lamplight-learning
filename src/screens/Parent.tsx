@@ -1,5 +1,6 @@
 // The parent area (behind the grown-ups check): children, each child's learning plan,
 // weekly reports, and settings.
+import { isCode, makeCode } from '../core/codes';
 import React, { useMemo, useState } from 'react';
 import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { FREE_WEEKS, PLANS, Price, manageSubscription, prices, restore, subscribe } from '../core/store';
@@ -41,7 +42,7 @@ export default function Parent({ onClose, onAddChild, onRedeem, start = 'childre
         <View style={{ flex: 1 }} />
         <View style={{ paddingBottom: 30 * s }}><Btn title="Back to learning" onPress={onClose} /></View>
       </View>
-      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 40 * s, gap: 22 * s, maxWidth: 900 * s }} keyboardShouldPersistTaps="handled">
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 40 * s, gap: 22 * s, maxWidth: 900 * s }} automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled">
         {tab === 'children' && <ChildrenTab onAddChild={onAddChild} />}
         {tab === 'plan' && child && <PlanTab child={child} />}
         {tab === 'reports' && <ReportsTab />}
@@ -102,6 +103,9 @@ function PlanTab({ child }: { child: Child }) {
       <H>{child.name}'s learning plan</H>
       <Section title="Grade">
         <Row wrap gap={10}>{GRADES.map(g => <Chip key={g} label={gradeName(g)} selected={child.grade === g} onPress={() => updateChild(child.id, { grade: g })} />)}</Row>
+      </Section>
+      <Section title="Stories and reading passages">
+        <Row wrap gap={10}>{([['auto', 'Read to me through 2nd grade'], ['always', 'Always read to me'], ['never', 'I read them myself']] as const).map(([v, l]) => <Chip key={v} label={l} selected={(child.readAloud ?? 'auto') === v} onPress={() => updateChild(child.id, { readAloud: v })} />)}</Row>
       </Section>
       <Section title="Learning path">
         {PATHS.map(p => <Option compact key={p.id} title={p.title} detail={p.detail} selected={plan.path === p.id} onPress={() => setPlan({ path: p.id as PathId })} />)}
@@ -257,6 +261,11 @@ function Subscription({ onRedeem }: { onRedeem: () => void }) {
   const [busy, setBusy] = useState('');
   const [msg, setMsg] = useState('');
   React.useEffect(() => { prices().then(setList).catch(() => {}); }, []);
+  const [code, setCode] = useState('');
+  const useCode = () => {
+    if (isCode(code)) { setSettings({ unlocked: true, code: code.trim().toUpperCase() }); setMsg('Code accepted. Lamplight is unlocked on this iPad.'); setCode(''); }
+    else setMsg('That code did not work. Check the letters and try again.');
+  };
   const run = async (key: string, f: () => Promise<unknown>, done = '') => {
     setBusy(key); setMsg('');
     try { await f(); if (done) setMsg(done); } catch (e) { setMsg((e as Error).message || 'Something went wrong. Please try again.'); }
@@ -282,9 +291,16 @@ function Subscription({ onRedeem }: { onRedeem: () => void }) {
         </View>
       )}
       <Row wrap gap={10}>
-        <Btn small title="Redeem a promo code" onPress={() => run('code', async () => { onRedeem(); })} />
+        <Btn small kind="quiet" title="App Store offer code" onPress={() => run('code', async () => { onRedeem(); })} />
         <Btn small kind="quiet" title="Restore purchases" onPress={() => run('restore', async () => { const ok = await restore(); if (!ok) throw new Error('No active subscription was found for this Apple ID.'); }, 'Your subscription is restored.')} />
       </Row>
+      {!settings.unlocked && (
+        <View style={{ gap: 8 * s }}>
+          <P>Have a Lamplight code?</P>
+          <Field value={code} onChange={setCode} placeholder="LAMP-XXXX-XXXX" onSubmit={useCode} />
+          <Row><Btn small title="Use code" onPress={useCode} disabled={!code.trim()} /></Row>
+        </View>
+      )}
       {!!msg && <P soft>{msg}</P>}
       <P soft>Subscriptions renew automatically unless canceled at least 24 hours before the end of the period. Manage or cancel any time in Settings, then your Apple ID, then Subscriptions.</P>
       <Row wrap gap={14}>
@@ -298,6 +314,8 @@ const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stde
 const PRIVACY_URL = 'https://jessetreas.github.io/lamplight-voices/privacy.html';
 
 function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
+  const [codeName, setCodeName] = useState('');
+  const [made, setMade] = useState('');
   const s = useScale();
   const { child, settings } = useProfiles();
   const [taps, setTaps] = useState(0);
@@ -332,7 +350,13 @@ function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
       <Pressable onPress={() => setTaps(t => t + 1)}><Text style={{ color: '#b3abc6', fontSize: 15 * s, textAlign: 'center' }}>Lamplight 1.0</Text></Pressable>
       {taps >= 7 && (
         <Section title="Developer">
-          {settings.dev ? <Row><P>Developer mode is on.</P><Btn small kind="quiet" title="Turn off" onPress={() => setSettings({ dev: false })} /></Row> : <>
+          {settings.dev ? <>
+            <Row><P>Developer mode is on.</P><Btn small kind="quiet" title="Turn off" onPress={() => setSettings({ dev: false })} /></Row>
+            <P soft>Family codes: make one here, then type it on any other iPad under Settings, Subscription. Pick up to 4 letters for the code, or leave it blank for a random one.</P>
+            <Field value={codeName} onChange={setCodeName} placeholder="Optional: 4 letters, like WHIT" />
+            <Row><Btn small title="Make a code" onPress={() => setMade(makeCode(codeName))} /></Row>
+            {!!made && <Text selectable style={{ fontFamily: F.bubble, fontSize: 34 * s, color: G.ink }}>{made}</Text>}
+          </> : <>
             <Field value={pin} onChange={setPin} keyboard="number-pad" placeholder="PIN" onSubmit={() => pin === '1234' && setSettings({ dev: true })} />
             <Row><Btn small title="Unlock" onPress={() => pin === '1234' && setSettings({ dev: true })} /></Row>
           </>}

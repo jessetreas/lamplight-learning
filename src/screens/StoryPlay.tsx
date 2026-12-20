@@ -1,5 +1,5 @@
 // A Bible story in two parts.
-// 1. Listen: Jessica tells the story, lighting up each picture as she tells that part.
+// 1. Listen (or, from 3rd grade, read): Jessica tells the story, lighting up each picture as she tells that part.
 // 2. Order: the pictures are mixed up at the bottom. She drags each one up to its number.
 //    A quick tap (no drag) reads that picture's sentence again.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -13,9 +13,9 @@ import { say, sayAll, stopVoice } from '../voice';
 
 const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 
-type Props = { story: Story; onDone: (mistakes: number) => void; onMiss: () => void };
+type Props = { story: Story; onDone: (mistakes: number) => void; onMiss: () => void; /** false: the child reads each part and taps Next (3rd grade up) */ aloud?: boolean };
 
-export default function StoryPlay({ story, onDone, onMiss }: Props) {
+export default function StoryPlay({ story, onDone, onMiss, aloud = true }: Props) {
   const s = useScale();
   const n = story.steps.length;
   const [box, setBox] = useState({ w: 0, h: 0 });
@@ -35,7 +35,14 @@ export default function StoryPlay({ story, onDone, onMiss }: Props) {
     setLit(-1); setPhase('order');
     await say('bi_drag');
   };
-  useEffect(() => { alive.current = true; const t = setTimeout(tell, 500); return () => { alive.current = false; clearTimeout(t); stopVoice(); }; }, [story]);
+  // self-read: show one part at a time; the child taps Next when done
+  const readNext = () => {
+    stopVoice();
+    if (lit < n - 1) setLit(lit + 1);
+    else { setLit(-1); setPhase('order'); say('bi_drag'); }
+  };
+  const start = () => (aloud ? tell() : (setPhase('listen'), setLit(0), say('Read the story. Tap Next after each part.')));
+  useEffect(() => { alive.current = true; const t = setTimeout(start, 500); return () => { alive.current = false; clearTimeout(t); stopVoice(); }; }, [story]);
 
   /* ---------- layout, in pixels of this area ---------- */
   const gap = 18 * s;
@@ -103,6 +110,14 @@ export default function StoryPlay({ story, onDone, onMiss }: Props) {
             </View>
           )}
 
+          {/* reading it themselves: hear this part, or go on */}
+          {!aloud && phase === 'listen' && lit >= 0 && (
+            <View style={{ position: 'absolute', left, width: rowW, bottom: 6 * s, flexDirection: 'row', justifyContent: 'center', gap: 20 * s }}>
+              <Btn3D onPress={() => { stopVoice(); say(story.steps[lit].tellVoice); }} color="#fff" shade="#d7b6e6" w={230 * s} h={78 * s}><Text style={{ fontFamily: F.bubble, fontSize: 25 * s, color: C.ink }}>🔊 Read it to me</Text></Btn3D>
+              <Btn3D onPress={readNext} color={C.gold} shade={C.goldDeep} w={200 * s} h={78 * s}><Text style={{ fontFamily: F.bubble, fontSize: 28 * s, color: '#fff' }}>{lit < n - 1 ? 'Next ›' : 'Done ›'}</Text></Btn3D>
+            </View>
+          )}
+
           {/* bottom row: mixed-up pictures to drag */}
           {phase === 'order' && order.map((step, k) => placed[step] ? null : (
             <DragTile key={'tile' + step} e={story.steps[step].e} x={tileX(k)} y={tileY} size={tileW}
@@ -112,7 +127,7 @@ export default function StoryPlay({ story, onDone, onMiss }: Props) {
           {/* hear the whole story again */}
           {phase === 'order' && (
             <View style={{ position: 'absolute', right: 0, top: cardH + 30 * s }}>
-              <Btn3D onPress={() => { stopVoice(); tell(); }} color="#fff" shade="#d7b6e6" w={74 * s} h={70 * s} round><Speaker size={38 * s} /></Btn3D>
+              <Btn3D onPress={() => { stopVoice(); aloud ? tell() : (setPhase('listen'), setLit(0)); }} color="#fff" shade="#d7b6e6" w={74 * s} h={70 * s} round><Speaker size={38 * s} /></Btn3D>
             </View>
           )}
         </>

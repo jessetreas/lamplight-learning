@@ -12,7 +12,7 @@ export function Sheet({ children, width = 860, scroll = true, style }: { childre
   const inner = <View style={{ padding: 40 * s, gap: 18 * s }}>{children}</View>;
   return (
     <View style={[{ alignSelf: 'center', width: width * s, maxHeight: '100%', backgroundColor: G.bg, borderRadius: 34 * s, shadowColor: '#2b1b55', shadowOpacity: 0.22, shadowRadius: 24, shadowOffset: { width: 0, height: 12 } }, style]}>
-      {scroll ? <ScrollView showsVerticalScrollIndicator={false}>{inner}</ScrollView> : inner}
+      <ScrollView showsVerticalScrollIndicator={false} scrollEnabled={scroll} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets keyboardDismissMode="interactive" contentContainerStyle={{ flexGrow: 1 }}>{inner}</ScrollView>
     </View>
   );
 }

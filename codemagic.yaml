@@ -34,6 +34,7 @@ workflows:
           npx tsx tests/scope.test.ts
           npx tsx tests/cursive.test.ts
           npx tsx tests/names.test.ts
+          npx tsx tests/mask.test.ts
       - name: Generate the iOS project
         script: npx expo prebuild --platform ios --non-interactive
       - name: CocoaPods

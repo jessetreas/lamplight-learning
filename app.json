@@ -19,8 +19,7 @@
         "NSPhotoLibraryUsageDescription": "Lamplight does not use your photos. This is required by a code library the app includes.",
         "NSPhotoLibraryAddUsageDescription": "Lamplight does not save to your photos. This is required by a code library the app includes.",
         "NSCameraUsageDescription": "Lamplight does not use the camera. This is required by a code library the app includes."
-      },
-      "deploymentTarget": "18.0"
+      }
     },
     "android": {
       "adaptiveIcon": {

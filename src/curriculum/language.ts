@@ -39,12 +39,22 @@ const endMark: G = () => one([
   () => mc('Which mark goes at the end? "Watch out for the bee"', '!', ['?', '.']), () => mc('Which mark goes at the end? "Can we go to the park"', '?', ['.', '!']),
   () => mc('Which mark goes at the end? "We went to church on Sunday"', '.', ['?', '!']), () => mc('Which mark goes at the end? "Hooray, we won"', '!', ['?', '.']),
 ])();
-const kindOfSentence: G = () => one([
-  () => mc('What kind of sentence is this? "Please close the door."', 'command', ['question', 'exclamation', 'statement']),
-  () => mc('What kind of sentence is this? "The sky is blue."', 'statement', ['question', 'command', 'exclamation']),
-  () => mc('What kind of sentence is this? "Did you feed the fish?"', 'question', ['statement', 'command', 'exclamation']),
-  () => mc('What kind of sentence is this? "What a beautiful sunset!"', 'exclamation', ['statement', 'command', 'question']),
-])();
+const KINDS = ['declarative', 'interrogative', 'exclamatory', 'imperative'];
+const KIND_WHY: Record<string, string> = {
+  declarative: 'A declarative sentence tells something. It ends with a period.',
+  interrogative: 'An interrogative sentence asks a question. It ends with a question mark.',
+  exclamatory: 'An exclamatory sentence shows strong feeling. It ends with an exclamation point.',
+  imperative: 'An imperative sentence gives a command or makes a request.',
+};
+const kindOfSentence: G = () => {
+  const [text, kind] = one([
+    ['Please close the door.', 'imperative'], ['Wash your hands before dinner.', 'imperative'], ['Feed the dog.', 'imperative'],
+    ['The sky is blue.', 'declarative'], ['We went to church on Sunday.', 'declarative'], ['My sister has a red bike.', 'declarative'],
+    ['Did you feed the fish?', 'interrogative'], ['Where is my coat?', 'interrogative'], ['Can we go to the park?', 'interrogative'],
+    ['What a beautiful sunset!', 'exclamatory'], ['Hooray, we won!', 'exclamatory'], ['Watch out for the bee!', 'exclamatory'],
+  ] as [string, string][]);
+  return mc(`What type of sentence is this? "${text}"`, kind, KINDS.filter(k => k !== kind), { why: KIND_WHY[kind] });
+};
 const findNoun: G = () => { const n = one(NOUNS); return mc('Which word is a noun (a person, place, or thing)?', n, [one(VERBS)[0], one(ADJ)]); };
 const nounKind: G = () => { const [list, kind] = one([[PEOPLE, 'person'], [PLACES, 'place'], [THINGS, 'thing'], [ANIMALS, 'animal']] as [string[], string][]); const w = one(list); return mc(`Is "${w}" a person, place, thing, or animal?`, kind, ['person', 'place', 'thing', 'animal'].filter(k => k !== kind)); };
 const findVerb: G = () => { const v = one(VERBS)[0]; return mc('Which word is a verb (an action word)?', v, [one(NOUNS), one(ADJ)]); };

@@ -6,9 +6,11 @@ import { NAME_SOUNDS } from '../core/names';
 import { Btn, Field, P, Row } from './Grown';
 import { VoiceStatus } from './VoiceStatus';
 
+const ENABLED: boolean = false;
 export function NameSound({ name, sayAs, onChange }: { name: string; sayAs: string; onChange: (t: string) => void }) {
   const n = name.trim();
-  if (!n) return null;
+  // Jessica says names from her own recordings, so there is nothing to tune here for now.
+  if (!n || ENABLED === false) return null;
   const known = !!NAME_SOUNDS[n.toLowerCase()];
   return (
     <View style={{ gap: 8 }}>

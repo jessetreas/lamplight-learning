@@ -1,7 +1,8 @@
 // Lamplight: routes between setup, the child's home, a subject's year, a lesson, the placement
 // check and the parent area. Everything a child does is saved on the device.
+import { testLevel } from './src/paths/testOut';
 import React, { useEffect, useState } from 'react';
-import { AppState, Platform, View } from 'react-native';
+import { AppState, KeyboardAvoidingView, Platform, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
@@ -84,8 +85,9 @@ export default function App() {
   else if (route.name === 'place') screen = <Placement subject={route.subject} onHome={home} onDone={() => go({ name: 'map', subject: route.subject })} />;
   else if (route.name === 'play') {
     const back = () => (route.from === 'map' ? go({ name: 'map', subject: route.subject }) : home());
-    const st = route.levelId.startsWith('help:') ? null : stations(child, route.subject).list.find(x => x.level.id === route.levelId);
-    const level = route.levelId.startsWith('help:') ? helpLevel(child, route.levelId) : st?.level;
+    const special = route.levelId.startsWith('help:') || route.levelId.startsWith('test:');
+    const st = special ? null : stations(child, route.subject).list.find(x => x.level.id === route.levelId);
+    const level = route.levelId.startsWith('help:') ? helpLevel(child, route.levelId) : route.levelId.startsWith('test:') ? testLevel(child, route.levelId) : st?.level;
     if (st?.paid) screen = <Unlock onGrownups={() => go({ name: 'gate', then: 'settings' })} onBack={back} />;
     else if (!level) screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
     else {
@@ -98,7 +100,9 @@ export default function App() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar hidden />
-      {screen}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        {screen}
+      </KeyboardAvoidingView>
     </GestureHandlerRootView>
   );
 }
