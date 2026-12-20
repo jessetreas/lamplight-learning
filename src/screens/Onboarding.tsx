@@ -17,6 +17,8 @@ import { useScale } from '../ui/Kit';
 import { F } from '../ui/theme';
 import { Btn, Chip, Field, G, H, Option, P, Row, Sheet, Stepper, Toggle } from '../ui/Grown';
 import Gate from './Gate';
+import { CURSIVE_STYLES, CursiveStyle, setCursiveStyle } from '../draw/cursive';
+import { CursiveSample } from '../ui/CursiveSample';
 
 export const PATHS: { id: PathId; title: string; detail: string }[] = [
   { id: 'comprehensive', title: 'Comprehensive', detail: 'Our complete Christian curriculum in every subject, a full 36-week school year for their grade.' },
@@ -28,7 +30,7 @@ export const PATHS: { id: PathId; title: string; detail: string }[] = [
 const SAMPLE = (name: string) => `Hi ${name || 'there'}! I'm so glad you're here. Let's learn something wonderful today.`;
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-type Step = 'welcome' | 'gate' | 'name' | 'grade' | 'world' | 'voice' | 'path' | 'detail' | 'reports';
+type Step = 'welcome' | 'gate' | 'name' | 'grade' | 'world' | 'voice' | 'path' | 'detail' | 'cursive' | 'reports';
 
 export default function Onboarding({ onDone, addingChild }: { onDone: () => void; addingChild?: boolean }) {
   const s = useScale();
@@ -48,6 +50,7 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
   const [phone, setPhone] = useState(rep.phones.join(', '));
   const [weekday, setWeekday] = useState(rep.weekday);
   const [reportsOn, setReportsOn] = useState(true);
+  const [cursive, setCursive] = useState<CursiveStyle>(getState().settings.cursive ?? 'abeka');
 
   const available = SUBJECT_ORDER.filter(x => subjectHasGrade(x, grade));
   const needsDetail = path === 'companion' || path === 'homeschool' || path === 'supplemental';
@@ -61,15 +64,16 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
     if (!addingChild) {
       const reports = { ...rep, on: reportsOn && !!(email.trim() || phone.trim()), weekday,
         emails: email.split(',').map(e => e.trim()).filter(Boolean), phones: phone.split(',').map(p => p.trim()).filter(Boolean) };
-      setSettings({ setup: true, reports });
+      setSettings({ setup: true, reports, cursive });
+      setCursiveStyle(cursive);
       scheduleReportReminder(reports, [name.trim()]).catch(() => {});
     }
     onDone();
   };
   const next: Record<Step, () => void> = {
     welcome: () => setStep('gate'), gate: () => setStep('name'), name: () => setStep('grade'), grade: () => setStep('world'),
-    world: () => setStep('voice'), voice: () => setStep('path'), path: () => setStep(needsDetail ? 'detail' : addingChild ? 'reports' : 'reports'),
-    detail: () => (addingChild ? finish() : setStep('reports')), reports: finish,
+    world: () => setStep('voice'), voice: () => setStep('path'), path: () => setStep(needsDetail ? 'detail' : 'cursive'),
+    detail: () => (addingChild ? finish() : setStep('cursive')), cursive: () => setStep('reports'), reports: finish,
   };
   const go = () => { if (addingChild && (step === 'path' && !needsDetail)) return finish(); next[step](); };
 
@@ -149,6 +153,17 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
       {nav()}
     </Sheet>
   );
+  else if (step === 'cursive') body = (
+    <Sheet width={900}>
+      <H>Which cursive does your school use?</H>
+      <P soft>Lamplight teaches cursive from the middle of 2nd grade. Pick the style your family or school uses. You can change it later in the parent area.</P>
+      {CURSIVE_STYLES.map(c => (
+        <Option key={c.id} title={c.name + (c.id === 'abeka' ? '  (default)' : '')} detail={c.about.join(' ')} selected={cursive === c.id} onPress={() => setCursive(c.id)}
+          left={<CursiveSample text="Jesus loves" use={c.id} width={280 * s} height={110 * s} />} />
+      ))}
+      {nav()}
+    </Sheet>
+  );
   else if (step === 'detail') body = (
     <Sheet width={860}>
       {path === 'companion' && <>
@@ -193,7 +208,7 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
 }
 
 function back(step: Step, needsDetail: boolean): Step {
-  const order: Step[] = ['welcome', 'gate', 'name', 'grade', 'world', 'voice', 'path', 'detail', 'reports'];
+  const order: Step[] = ['welcome', 'gate', 'name', 'grade', 'world', 'voice', 'path', 'detail', 'cursive', 'reports'];
   let i = order.indexOf(step) - 1;
   if (order[i] === 'detail' && !needsDetail) i--;
   if (order[i] === 'gate') i--;

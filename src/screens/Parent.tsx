@@ -21,6 +21,8 @@ import { useScale } from '../ui/Kit';
 import { F } from '../ui/theme';
 import { Btn, Chip, Field, G, H, Option, P, Row, Stepper, Toggle } from '../ui/Grown';
 import { PATHS } from './Onboarding';
+import { CURSIVE_STYLES, setCursiveStyle } from '../draw/cursive';
+import { CursiveSample } from '../ui/CursiveSample';
 
 type Tab = 'children' | 'plan' | 'reports' | 'settings';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -106,6 +108,13 @@ function PlanTab({ child }: { child: Child }) {
       </Section>
       <Section title="Stories and reading passages">
         <Row wrap gap={10}>{([['auto', 'Read to me through 2nd grade'], ['always', 'Always read to me'], ['never', 'I read them myself']] as const).map(([v, l]) => <Chip key={v} label={l} selected={(child.readAloud ?? 'auto') === v} onPress={() => updateChild(child.id, { readAloud: v })} />)}</Row>
+      </Section>
+      <Section title="Cursive style" note="For the whole family. Cursive starts in the middle of 2nd grade.">
+        {CURSIVE_STYLES.map(c => {
+          const on = (getState().settings.cursive ?? 'abeka') === c.id;
+          return <Option compact key={c.id} title={c.name} detail={c.about.join(' ')} selected={on} onPress={() => { setSettings({ cursive: c.id }); setCursiveStyle(c.id); }}
+            left={<CursiveSample text="Jesus loves" use={c.id} width={250 * s} height={100 * s} />} />;
+        })}
       </Section>
       <Section title="Learning path">
         {PATHS.map(p => <Option compact key={p.id} title={p.title} detail={p.detail} selected={plan.path === p.id} onPress={() => setPlan({ path: p.id as PathId })} />)}

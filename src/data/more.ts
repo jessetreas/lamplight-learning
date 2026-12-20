@@ -5,7 +5,7 @@ import { PICS, picKey, SAME_SOUND, Pic, hasSound } from './pictures';
 import type { StepSpec } from '../draw/recognize';
 
 export const LINES: Record<string, string> = {};
-const line = (key: string, text: string) => { LINES[key] = text; return key; };
+export const line = (key: string, text: string) => { LINES[key] = text; return key; };
 
 const shuffle = <T,>(a: T[]): T[] => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const pick = <T,>(a: T[], n: number) => shuffle(a).slice(0, n);
@@ -288,7 +288,7 @@ export const INK_NAMES = ['pink', 'purple', 'green', 'blue', 'orange', 'yellow']
 export type DrawStep = StepSpec & { voice: string; label: string };
 export type Mission = { steps: DrawStep[]; memory?: boolean };
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-const st = (label: string, spec: StepSpec, say?: string): DrawStep => ({ ...spec, label, voice: line('d2_' + slug(label), say ?? label + '.') });
+export const st = (label: string, spec: StepSpec, say?: string): DrawStep => ({ ...spec, label, voice: line('d2_' + slug(label), say ?? label + '.') });
 const ink = (n: string) => INK_NAMES.indexOf(n);
 line('d2_listen_all', 'Listen to all the steps first. Then draw them.');
 line('d2_wrong_color', 'Check your crayon color!');
@@ -397,7 +397,7 @@ DRAW_LEVELS2.push(
     mem(st('First, draw a big square', { kind: 'square', size: 'big' }), st('Next, draw a triangle inside it', { kind: 'triangle', rel: 'inside', ref: 0 }), st('Then draw a circle to the right of the square', { kind: 'circle', rel: 'rightOf', ref: 0 }), st('Last, draw a line under the circle', { kind: 'line', rel: 'under', ref: 2 })),
     mem(st('First, write a big W', { kind: 'letter', ch: 'W' }, 'First, write a big W.'), st('Next, draw a box around it', { kind: 'square', rel: 'around', ref: 0 }), st('Then write the number 3 to the right of the box', { kind: 'digit', digit: 3, rel: 'rightOf', ref: 1 }), st('Last, draw a line under the 3', { kind: 'line', rel: 'under', ref: 2 })),
   ] },
-  { name: 'Listening queen', missions: [
+  { name: 'Listening champ', missions: [
     m(st('Draw 3 small yellow circles at the top', { kind: 'circle', count: 3, size: 'small', color: ink('yellow'), where: 'top' }), st('Draw a big blue square at the bottom', { kind: 'square', size: 'big', color: ink('blue'), where: 'bottom' }), st('Write the number 5 inside the square', { kind: 'digit', digit: 5, rel: 'inside', ref: 1 }), st('Draw a line under the square', { kind: 'line', rel: 'under', ref: 1 }), st('Draw a pink triangle to the right of the square', { kind: 'triangle', color: ink('pink'), rel: 'rightOf', ref: 1 })),
     mem(st('First, write a little a', { kind: 'letter', ch: 'a' }, 'First, write a little A.'), st('Next, draw a circle around it', { kind: 'circle', rel: 'around', ref: 0 }), st('Then draw a green triangle above the circle', { kind: 'triangle', color: ink('green'), rel: 'above', ref: 1 }), st('Last, write the number 7 to the right of the circle', { kind: 'digit', digit: 7, rel: 'rightOf', ref: 1 })),
   ] },

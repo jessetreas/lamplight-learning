@@ -26,6 +26,9 @@ import Parent from './src/screens/Parent';
 import Gate from './src/screens/Gate';
 import Runner from './src/play/Runner';
 import Draw from './src/screens/Draw';
+import DrawMap, { drawOpen } from './src/screens/DrawMap';
+import { DRAW_LADDER, drawLevel } from './src/draw/ladder';
+import { setCursiveStyle } from './src/draw/cursive';
 import { Frame } from './src/ui/Frame';
 import Unlock from './src/screens/Unlock';
 
@@ -33,7 +36,8 @@ for (const [k, t] of Object.entries(LINES)) registerText(k, t);
 
 type Route =
   | { name: 'home' } | { name: 'map'; subject: SubjectId } | { name: 'play'; subject: SubjectId; levelId: string; from: 'home' | 'map' }
-  | { name: 'place'; subject: SubjectId } | { name: 'gate'; then?: 'settings' } | { name: 'parent'; tab?: 'settings' } | { name: 'addChild' } | { name: 'unlock'; subject: SubjectId };
+  | { name: 'place'; subject: SubjectId } | { name: 'gate'; then?: 'settings' } | { name: 'parent'; tab?: 'settings' } | { name: 'addChild' } | { name: 'unlock'; subject: SubjectId }
+  | { name: 'drawmap' } | { name: 'draw'; levelId: string };
 
 /** Web preview for checking screens: ?preview&grade=2&subject=writing&i=5 opens that station directly. Never runs on a device. */
 function devPreview(setRoute: (r: Route) => void) {
@@ -61,6 +65,7 @@ export default function App() {
 
   useEffect(() => { loadProfiles().then(() => { devPreview(setRoute); setReady(true); refreshAccess().catch(() => {}); prepareVoices(); }); }, []);
   useEffect(() => { if (child) setVoice(child.voice).catch(() => {}); }, [child?.id, child?.voice]);
+  useEffect(() => { setCursiveStyle(settings.cursive); }, [settings.cursive]);
   useEffect(() => { if (child) setNameSound(child.name, child.sayAs); }, [child?.id, child?.name, child?.sayAs]);
   useEffect(() => {
     const t = setInterval(() => { if (AppState.currentState === 'active') logMinute(); }, 60000);
@@ -79,6 +84,13 @@ export default function App() {
   else if (route.name === 'addChild') screen = <Onboarding addingChild onDone={() => go({ name: 'parent' })} />;
   else if (route.name === 'gate') screen = <Frame guide={false}><Gate onPass={() => go({ name: 'parent', tab: route.then })} onCancel={home} /></Frame>;
   else if (route.name === 'parent') screen = <Parent key={route.tab ?? 'p'} start={route.tab} onClose={home} onAddChild={() => go({ name: 'addChild' })} onRedeem={() => redeemCode().catch(() => {})} />;
+  else if (route.name === 'drawmap') screen = <DrawMap onHome={home} onPlay={id => go({ name: 'draw', levelId: id })} onLocked={() => go({ name: 'gate', then: 'settings' })} />;
+  else if (route.name === 'draw') {
+    const level = drawLevel(route.levelId); const i = DRAW_LADDER.findIndex(l => l.id === route.levelId);
+    screen = level && (drawOpen(i).open && !drawOpen(i).paid || settings.dev)
+      ? <Draw key={route.levelId} courseId="draw" level={level} title={`Listen & Draw: ${level.title}`} onBack={() => go({ name: 'drawmap' })} onHome={home} />
+      : <DrawMap onHome={home} onPlay={id => go({ name: 'draw', levelId: id })} onLocked={() => go({ name: 'gate', then: 'settings' })} />;
+  }
   else if (route.name === 'unlock') screen = <Unlock onGrownups={() => go({ name: 'gate', then: 'settings' })} onBack={() => go({ name: 'map', subject: route.subject })} />;
   else if (!child) screen = <Onboarding addingChild onDone={home} />;
   else if (route.name === 'map') screen = <CourseMap subject={route.subject} onHome={home} onPlay={levelId => go({ name: 'play', subject: route.subject, levelId, from: 'map' })} />;
@@ -89,13 +101,13 @@ export default function App() {
     const st = special ? null : stations(child, route.subject).list.find(x => x.level.id === route.levelId);
     const level = route.levelId.startsWith('help:') ? helpLevel(child, route.levelId) : route.levelId.startsWith('test:') ? testLevel(child, route.levelId) : st?.level;
     if (st?.paid) screen = <Unlock onGrownups={() => go({ name: 'gate', then: 'settings' })} onBack={back} />;
-    else if (!level) screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
+    else if (!level) screen = <Home onDraw={() => go({ name: 'drawmap' })} onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
     else {
       const first = level.make()[0];
       const props = { key: route.levelId, courseId: route.subject, level, title: level.title, onBack: back, onHome: home };
       screen = first?.k === 'draw' ? <Draw {...props} /> : <Runner {...props} onNext={(id: string) => go({ name: 'play', subject: route.subject, levelId: id, from: route.from })} />;
     }
-  } else screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
+  } else screen = <Home onDraw={() => go({ name: 'drawmap' })} onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>

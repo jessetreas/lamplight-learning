@@ -14,9 +14,11 @@ import { useWorld } from '../ui/worldArt';
 import { F } from '../ui/theme';
 import { VoiceStatus } from '../ui/VoiceStatus';
 import { nameLine } from '../play/Runner';
+import { DRAW_LADDER } from '../draw/ladder';
+const drawDone = (c: any) => DRAW_LADDER.filter(l => (c.levels[l.id]?.best ?? 0) >= 2).length;
 
-export default function Home({ onSubject, onPlay, onPlace, onGrownups }: {
-  onSubject: (s: SubjectId) => void; onPlay: (s: SubjectId, levelId: string) => void; onPlace: (s: SubjectId) => void; onGrownups: () => void;
+export default function Home({ onSubject, onPlay, onPlace, onGrownups, onDraw }: {
+  onDraw?: () => void; onSubject: (s: SubjectId) => void; onPlay: (s: SubjectId, levelId: string) => void; onPlace: (s: SubjectId) => void; onGrownups: () => void;
 }) {
   const s = useScale();
   const { child } = useProfiles();
@@ -26,7 +28,7 @@ export default function Home({ onSubject, onPlay, onPlace, onGrownups }: {
   const subs = childSubjects(child);
   const hour = new Date().getHours();
   const hello = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const cols = subs.length > 6 ? 3 : 2;
+  const cols = subs.length + 1 > 6 ? 3 : 2;
   const tileW = (cols === 3 ? 250 : 330) * s;
 
   return (
@@ -77,6 +79,20 @@ export default function Home({ onSubject, onPlay, onPlace, onGrownups }: {
               </View>
             );
           })}
+          {onDraw && (
+            <View style={{ width: tileW }}>
+              <Btn3D onPress={onDraw} color="#ffffff" shade="#ff8a3d" w={tileW} h={196 * s} radius={34 * s}>
+                <View style={{ alignItems: 'center', gap: 4 * s, width: '100%', paddingHorizontal: 16 * s }}>
+                  <Text style={{ fontSize: 54 * s }}>🎨</Text>
+                  <Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: '#2b2140' }}>Listen & Draw</Text>
+                  <Text numberOfLines={1} style={{ fontFamily: F.round, fontSize: 17 * s, color: '#6b6282' }}>{drawDone(child)} of {DRAW_LADDER.length} levels</Text>
+                  <View style={{ height: 10 * s, alignSelf: 'stretch', backgroundColor: '#eee8f6', borderRadius: 5 * s, overflow: 'hidden', marginTop: 4 * s }}>
+                    <View style={{ width: `${Math.round(drawDone(child) / DRAW_LADDER.length * 100)}%`, height: '100%', backgroundColor: '#ff8a3d' }} />
+                  </View>
+                </View>
+              </Btn3D>
+            </View>
+          )}
         </ScrollView>
       </View>
     </Frame>

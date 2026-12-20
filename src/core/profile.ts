@@ -70,6 +70,8 @@ export type Settings = {
   tool?: 'auto' | 'finger' | 'pencil';
   /** a stylus has been used on this device */
   penSeen?: boolean;
+  /** the school cursive the family uses; Abeka when not chosen */
+  cursive?: 'abeka' | 'zaner' | 'dnealian';
 };
 
 type State = { children: Child[]; active: string | null; settings: Settings };

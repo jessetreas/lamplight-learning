@@ -15,13 +15,40 @@ const JOIN = 0.4;
 export type CursiveWord = { strokes: Stroke[]; w: number; x: number };
 const cache = new Map<string, CursiveWord>();
 
+/** The school cursive a family uses. Same letters; slant and beginning strokes follow each method. */
+export type CursiveStyle = 'abeka' | 'zaner' | 'dnealian';
+export const CURSIVE_STYLES: { id: CursiveStyle; name: string; about: string[] }[] = [
+  { id: 'abeka', name: 'Abeka', about: ['Traditional cursive with a strong forward slant.', 'Loops on tall letters and fancy capitals.', 'Used in many Christian schools.'] },
+  { id: 'zaner', name: 'Zaner-Bloser', about: ['Stands almost straight up and down.', 'Easy to read, close to print.', 'Used in many public schools.'] },
+  { id: 'dnealian', name: "D'Nealian", about: ['A gentle slant, between the other two.', "Matches D'Nealian slanted print.", 'For children who learned slanted print first.'] },
+];
+let style: CursiveStyle = 'abeka';
+export const cursiveStyle = () => style;
+export function setCursiveStyle(s?: CursiveStyle) { const n = s ?? 'abeka'; style = n; }
+// letter data leans about 0.34 (x per unit of height); each method's lean
+const LEAN: Record<CursiveStyle, number> = { abeka: 0.34, zaner: 0.1, dnealian: 0.24 };
+/** Round off the corners of the stroke data so lines look drawn, not jagged. */
+function smooth(st: Stroke, rounds = 2): Stroke {
+  let a = st;
+  for (let r = 0; r < rounds && a.length > 2; r++) {
+    const o: Stroke = [a[0]];
+    for (let i = 0; i < a.length - 1; i++) {
+      const p = a[i], q = a[i + 1];
+      o.push({ x: 0.75 * p.x + 0.25 * q.x, y: 0.75 * p.y + 0.25 * q.y }, { x: 0.25 * p.x + 0.75 * q.x, y: 0.25 * p.y + 0.75 * q.y });
+    }
+    o.push(a[a.length - 1]); a = o;
+  }
+  return a;
+}
 /** Can this text be written in cursive with our letters? */
 export const cursiveSupports = (text: string) => [...text].every(ch => ch === ' ' || !!CURSIVE_DATA[ch]);
 
-export function cursiveWord(text: string): CursiveWord {
-  const hit = cache.get(text); if (hit) return hit;
+export function cursiveWord(text: string, use: CursiveStyle = style): CursiveWord {
+  const key = use + '|' + text;
+  const hit = cache.get(key); if (hit) return hit;
   const main: Stroke[] = [], after: Stroke[] = [];
   let x = 0, prevSpace = true;
+  const shear = LEAN[use] - LEAN.abeka;
   for (const ch of text) {
     if (ch === ' ') { x += SPACE; prevSpace = true; continue; }
     const g = CURSIVE_DATA[ch];
@@ -38,10 +65,10 @@ export function cursiveWord(text: string): CursiveWord {
     }
     x += g.a;
   }
-  const all = [...main, ...after];
+  const all = [...main, ...after].map(st => smooth(st.map(p => ({ x: p.x + shear * (1 - p.y), y: p.y }))));
   const b = bbox(all.flat());
   const word = { strokes: all, w: Math.max(b.x + b.w, x * 0.6) - Math.min(0, b.x), x: Math.min(0, b.x) };
-  cache.set(text, word);
+  cache.set(key, word);
   return word;
 }
 
