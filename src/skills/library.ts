@@ -7,6 +7,7 @@ import { BIBLE_WEEKS } from '../curriculum/bible';
 import { PHONICS_WEEKS } from '../curriculum/phonics';
 import { SPELLING_WEEKS } from '../curriculum/spelling';
 import { LANGUAGE_WEEKS } from '../curriculum/language';
+import { READING_WEEKS } from '../curriculum/reading';
 
 export type Skill = {
   id: string;
@@ -63,6 +64,7 @@ const SOURCES: Partial<Record<SubjectId, Partial<Record<Grade, Week[]>>>> = {
   phonics: PHONICS_WEEKS,
   spelling: SPELLING_WEEKS,
   language: LANGUAGE_WEEKS,
+  reading: READING_WEEKS,
 };
 
 export const SKILLS: Skill[] = [];

@@ -5,6 +5,7 @@ import { bibleCourse } from './bible';
 import { phonicsCourse, PHONICS_WEEKS } from './phonics';
 import { spellingCourse, SPELLING_WEEKS } from './spelling';
 import { languageCourse } from './language';
+import { readingCourse, READING_WEEKS } from './reading';
 
 const BUILDERS: Partial<Record<SubjectId, (g: Grade) => Course>> = {
   bible: bibleCourse,
@@ -12,12 +13,14 @@ const BUILDERS: Partial<Record<SubjectId, (g: Grade) => Course>> = {
   phonics: phonicsCourse,
   spelling: spellingCourse,
   language: languageCourse,
+  reading: readingCourse,
 };
 const cache = new Map<string, Course>();
 export function courseFor(subject: SubjectId, grade: Grade): Course | null {
   const b = BUILDERS[subject]; if (!b) return null;
   if (subject === 'phonics' && !PHONICS_WEEKS[grade]) return null;
   if (subject === 'spelling' && !SPELLING_WEEKS[grade]) return null;
+  if (subject === 'reading' && !READING_WEEKS[grade]) return null;
   const key = subject + grade;
   if (!cache.has(key)) cache.set(key, b(grade));
   return cache.get(key)!;
