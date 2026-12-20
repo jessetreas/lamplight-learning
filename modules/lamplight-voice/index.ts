@@ -5,6 +5,7 @@ type Native = {
   isDownloaded(): boolean;
   downloadSize(): number;
   prepare(): Promise<boolean>;
+  addWords(entries: Record<string, string>): Promise<void>;
   synthesize(text: string, voice: string, path: string, speed: number): Promise<number>;
   addListener(event: 'onProgress', fn: (e: { done: number; total: number }) => void): { remove(): void };
 };
@@ -21,3 +22,4 @@ export function onProgress(fn: (done: number, total: number) => void) {
 export const prepare = () => (N ? N.prepare() : Promise.resolve(false));
 export const synthesize = (text: string, voice: string, path: string, speed = 1) =>
   N ? N.synthesize(text, voice, path, speed) : Promise.reject(new Error('voice not available'));
+export const addWords = (entries: Record<string, string>) => (N ? N.addWords(entries) : Promise.resolve());

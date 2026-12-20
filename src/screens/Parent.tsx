@@ -8,6 +8,7 @@ import { GRADES, Grade, SUBJECTS, SubjectId, gradeName, gradeShort } from '../co
 import { WORLDS } from '../core/worlds';
 import { VOICES, say, setVoice } from '../core/voice';
 import { VoiceStatus } from '../ui/VoiceStatus';
+import { NameSound } from '../ui/NameSound';
 import { Child, PathId, SubjectPlan, getState, removeChild, setActive, setSettings, updateChild, useProfiles } from '../core/profile';
 import { buildReport, emailReport, reportText, scheduleReportReminder, shareReport, textReport } from '../core/report';
 import { PACING_OPTIONS } from '../paths/pacing';
@@ -308,7 +309,7 @@ function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
       {child && (
         <Section title={`${child.name}'s world and voice`}>
           <Row wrap gap={10}>{WORLDS.map(w => <Chip key={w.id} label={`${w.emoji} ${w.name}`} selected={child.world === w.id} onPress={() => updateChild(child.id, { world: w.id })} />)}</Row>
-          <VoiceStatus />
+          <NameSound name={child.name} sayAs={child.sayAs ?? ''} onChange={t => updateChild(child.id, { sayAs: t })} />
           {VOICES.map(v => <Option compact key={v.id} title={v.name} detail={v.about} selected={child.voice === v.id} onPress={async () => { updateChild(child.id, { voice: v.id }); await setVoice(v.id); say(`Hi ${child.name}! This is how I sound.`); }} />)}
         </Section>
       )}

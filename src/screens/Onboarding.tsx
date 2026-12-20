@@ -4,8 +4,9 @@ import React, { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { GRADES, Grade, SUBJECTS, SubjectId, gradeName } from '../core/types';
 import { WORLDS, WorldId, worldById } from '../core/worlds';
-import { VOICES, say, setVoice } from '../core/voice';
+import { VOICES, say, setNameSound, setVoice } from '../core/voice';
 import { VoiceStatus } from '../ui/VoiceStatus';
+import { NameSound } from '../ui/NameSound';
 import { PacingId, PathId, Plan, SubjectPlan, VoiceId, addChild, getState, setSettings } from '../core/profile';
 import { PACING_OPTIONS } from '../paths/pacing';
 import { SUBJECT_ORDER } from '../curriculum';
@@ -33,6 +34,7 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
   const s = useScale();
   const [step, setStep] = useState<Step>(addingChild ? 'name' : 'welcome');
   const [name, setName] = useState('');
+  const [sayAs, setSayAs] = useState('');
   const [grade, setGrade] = useState<Grade>(0);
   const [world, setWorld] = useState<WorldId>('kingdom');
   const [voice, setV] = useState<VoiceId>('grace');
@@ -55,7 +57,7 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
     const plans: Partial<Record<SubjectId, SubjectPlan>> = {};
     for (const x of available) plans[x] = { on: subjOn(x), pacing: path === 'companion' ? pacing : undefined, startWeek: path === 'companion' ? week : undefined };
     const plan: Plan = { path, subjects: plans, daysPerWeek: path === 'homeschool' ? days : 5 };
-    addChild({ name: name.trim(), grade, world, voice, plan });
+    addChild({ name: name.trim(), sayAs: sayAs.trim() || undefined, grade, world, voice, plan });
     if (!addingChild) {
       const reports = { ...rep, on: reportsOn && !!(email.trim() || phone.trim()), weekday,
         emails: email.split(',').map(e => e.trim()).filter(Boolean), phones: phone.split(',').map(p => p.trim()).filter(Boolean) };
@@ -95,6 +97,7 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
       <H>What's your child's first name?</H>
       <P soft>Their guide will cheer them on by name. Names stay on this device.</P>
       <Field value={name} onChange={setName} placeholder="First name" autoFocus onSubmit={() => name.trim() && go()} />
+      <NameSound name={name} sayAs={sayAs} onChange={setSayAs} />
       {nav(!!name.trim())}
     </Sheet>
   );
@@ -134,7 +137,7 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
       <VoiceStatus />
       {VOICES.map(v => (
         <Option key={v.id} title={v.name} detail={v.about} selected={voice === v.id}
-          onPress={async () => { setV(v.id); await setVoice(v.id); say(SAMPLE(name.trim())); }} />
+          onPress={async () => { setV(v.id); await setVoice(v.id); setNameSound(name.trim(), sayAs); say(SAMPLE(name.trim())); }} />
       ))}
       {nav()}
     </Sheet>

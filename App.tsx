@@ -11,7 +11,7 @@ import * as Notifications from 'expo-notifications';
 import { SubjectId } from './src/core/types';
 import { addChild, getState, loadProfiles, logMinute, setSettings, useProfiles } from './src/core/profile';
 import { WORLDS } from './src/core/worlds';
-import { prepareVoices, registerText, setVoice, stopVoice } from './src/core/voice';
+import { prepareVoices, registerText, setNameSound, setVoice, stopVoice } from './src/core/voice';
 import { stopListening } from './src/listen';
 import { LINES } from './src/data/more';
 import { stations } from './src/paths/stations';
@@ -60,6 +60,7 @@ export default function App() {
 
   useEffect(() => { loadProfiles().then(() => { devPreview(setRoute); setReady(true); refreshAccess().catch(() => {}); prepareVoices(); }); }, []);
   useEffect(() => { if (child) setVoice(child.voice).catch(() => {}); }, [child?.id, child?.voice]);
+  useEffect(() => { if (child) setNameSound(child.name, child.sayAs); }, [child?.id, child?.name, child?.sayAs]);
   useEffect(() => {
     const t = setInterval(() => { if (AppState.currentState === 'active') logMinute(); }, 60000);
     const sub = AppState.addEventListener('change', st => { if (st !== 'active') { stopVoice(); stopListening(); } });

@@ -34,6 +34,8 @@ export type Child = {
   grade: Grade;
   world: WorldId;
   voice: VoiceId;
+  /** how the name sounds, typed by a parent ("Lee-eye-lah"); empty uses the built-in list */
+  sayAs?: string;
   created: string;
   plan: Plan;
   /** level id -> result */

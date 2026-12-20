@@ -19,6 +19,11 @@ public class LamplightVoiceModule: Module {
       return true
     }
 
+    // Exact sounds for words the dictionary gets wrong (mostly children's names): lowercase word -> phonemes.
+    AsyncFunction("addWords") { (entries: [String: String]) async -> Void in
+      await VoiceEngine.shared.addWords(entries)
+    }
+
     // Speak `text` in `voice` into a 16-bit WAV at `path` (a file:// uri or a plain path). Returns seconds.
     AsyncFunction("synthesize") { (text: String, voice: String, path: String, speed: Double) async throws -> Double in
       let url = path.hasPrefix("file://") ? URL(string: path)! : URL(fileURLWithPath: path)
@@ -30,11 +35,18 @@ public class LamplightVoiceModule: Module {
 actor VoiceEngine {
   static let shared = VoiceEngine()
   private var model: KokoroTTSModel?
+  private var words: [String: String] = [:]
+
+  func addWords(_ entries: [String: String]) {
+    for (k, v) in entries { words[k.lowercased()] = v }
+    model?.addPronunciations(entries.reduce(into: [:]) { $0[$1.key.lowercased()] = $1.value })
+  }
 
   func load() throws {
     if model != nil { return }
     guard VoiceFiles.complete() else { throw AudioModelError.modelLoadFailed(modelId: "kokoro", reason: "files not downloaded") }
     let m = try KokoroTTSModel.load(directory: VoiceFiles.folder)
+    if !words.isEmpty { m.addPronunciations(words) }
     try? m.warmUp()
     model = m
   }

@@ -11,6 +11,7 @@ import * as Speech from 'expo-speech';
 import { File, Directory, Paths } from 'expo-file-system';
 import * as Native from '../../modules/lamplight-voice';
 import type { VoiceId } from './profile';
+import { NAME_SOUNDS, sayAsText } from './names';
 
 export const VOICES: { id: VoiceId; name: string; about: string }[] = [
   { id: 'grace', name: 'Grace', about: 'Warm and gentle' },
@@ -56,6 +57,7 @@ export function prepareVoices(): Promise<void> {
   publish({ phase: Native.isDownloaded() ? 'loading' : 'downloading' });
   const off = Native.onProgress((done, total) => publish({ done, total, phase: done >= total ? 'loading' : 'downloading' }));
   preparing = Native.prepare()
+    .then(() => Native.addWords(NAME_SOUNDS))
     .then(() => publish({ phase: 'ready', done: state.total, total: state.total }))
     .catch(() => publish({ phase: 'error' }))
     .finally(() => { off(); preparing = null; });
@@ -73,7 +75,7 @@ export async function setVoice(v: VoiceId) {
   await steadyAudio();
   if (Platform.OS === 'web') return;
   try {
-    dir = new Directory(Paths.cache, 'voice-' + v);
+    dir = new Directory(Paths.cache, 'voice2-' + v);
     if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   } catch { dir = null; }
   prepareVoices();
@@ -81,10 +83,19 @@ export async function setVoice(v: VoiceId) {
 
 const fileFor = (id: string) => (dir ? new File(dir, id + '.wav') : null);
 
+// The child's name said the way their parent typed it ("Lee-eye-lah"), swapped in before speaking.
+let nameSwap: { re: RegExp; to: string } | null = null;
+export function setNameSound(name: string, sayAs?: string) {
+  const n = (name || '').trim(), to = sayAsText(sayAs || '');
+  nameSwap = n && to ? { re: new RegExp('\\b' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi'), to } : null;
+}
+const spoken = (text: string) => (nameSwap ? text.replace(nameSwap.re, nameSwap.to) : text);
+
 // lines being made right now, so a line asked for twice is only made once
 const rendering = new Map<string, Promise<string | null>>();
 /** Make (or find) the recording of one sentence in the current voice. Resolves to its file uri, or null. */
-function render(text: string): Promise<string | null> {
+function render(raw: string): Promise<string | null> {
+  const text = spoken(raw);
   const id = lineId(text);
   const f = fileFor(id);
   if (!f) return Promise.resolve(null);
@@ -158,7 +169,7 @@ async function playOne(keyOrText: string, next?: string): Promise<void> {
   const my = token;
   const text = normalize(wordsFor(keyOrText));
   if (!text) return;
-  if (Platform.OS === 'web') return speakDevice(text, my);
+  if (Platform.OS === 'web') return speakDevice(spoken(text), my);
   const uri = await render(text);
   // start making the next line while this one plays
   if (next) { const n = normalize(wordsFor(next)); if (n) render(n); }
