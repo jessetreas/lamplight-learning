@@ -1,74 +1,77 @@
+// Lamplight: routes between setup, the child's home, a subject's year, a lesson, the placement
+// check and the parent area. Everything a child does is saved on the device.
 import React, { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
-import { View } from 'react-native';
+import { AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useFonts, Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka';
 import { Andika_700Bold } from '@expo-google-fonts/andika';
-import { loadProgress, Section, logMinute, logOpen } from './src/store';
-import { initVoice, stopVoice } from './src/voice';
+import * as Notifications from 'expo-notifications';
+import { SubjectId } from './src/core/types';
+import { loadProfiles, logMinute, useProfiles } from './src/core/profile';
+import { registerText, setVoice, stopVoice } from './src/core/voice';
 import { stopListening } from './src/listen';
-import { BG } from './src/ui/Kit';
-import { MATH_LEVELS, READ_LEVELS } from './src/data/levels';
-import { PHONICS_LEVELS } from './src/data/phonics';
-import { WRITE_LEVELS, SPELL_LEVELS, PUZZLE_LEVELS, HUNT_LEVELS, DRAW_LEVELS2, LINES } from './src/data/more';
-import { registerText } from './src/voice';
-import Write from './src/screens/Write';
-import Spell from './src/screens/Spell';
-import Puzzle from './src/screens/Puzzle';
-import Hunt from './src/screens/Hunt';
-import Bible from './src/screens/Bible';
-import { BIBLE_LEVELS } from './src/data/bible';
-import { MATH2_LEVELS } from './src/data/math2';
-for (const [k, t] of Object.entries(LINES)) registerText(k, t);
+import { LINES } from './src/data/more';
+import { stations } from './src/paths/stations';
+import { helpLevel } from './src/skills/help';
+import { redeemCode, refreshAccess } from './src/core/store';
+import Onboarding from './src/screens/Onboarding';
 import Home from './src/screens/Home';
-import LevelMap from './src/screens/LevelMap';
-import HeartWords from './src/screens/HeartWords';
-import Phonics from './src/screens/Phonics';
-import MathGame from './src/screens/Math';
-import Draw from './src/screens/Draw';
-import Treasure from './src/screens/Treasure';
+import CourseMap from './src/screens/CourseMap';
+import Placement from './src/screens/Placement';
 import Parent from './src/screens/Parent';
+import Gate from './src/screens/Gate';
+import Runner from './src/play/Runner';
+import Write from './src/screens/Write';
+import Draw from './src/screens/Draw';
+import { Frame } from './src/ui/Frame';
 
-type Route = { name: 'home' } | { name: 'map'; section: Section } | { name: 'play'; section: Section; level: number } | { name: 'treasure' } | { name: 'parent' };
+for (const [k, t] of Object.entries(LINES)) registerText(k, t);
 
-const MAPS: Record<Section, { title: string; bg: any; names: string[] }> = {
-  read: { title: 'Heart Words', bg: BG.read, names: READ_LEVELS.map(l => l.name) },
-  phonics: { title: 'Word Families', bg: BG.phonics, names: PHONICS_LEVELS.map(l => l.name) },
-  math: { title: 'Math', bg: BG.math, names: [...MATH_LEVELS.map(l => l.name), ...MATH2_LEVELS.map(l => l.name)] },
-  draw: { title: 'Listen & Draw', bg: BG.draw, names: DRAW_LEVELS2.map(l => l.name) },
-  write: { title: 'Writing', bg: BG.write, names: WRITE_LEVELS.map(l => l.name) },
-  spell: { title: 'Spelling', bg: BG.spell, names: SPELL_LEVELS.map(l => l.name) },
-  puzzle: { title: 'Puzzles', bg: BG.puzzle, names: PUZZLE_LEVELS.map(l => l.name) },
-  hunt: { title: 'Sound Hunt', bg: BG.hunt, names: HUNT_LEVELS.map(l => l.name) },
-  bible: { title: 'Bible', bg: BG.bible, names: BIBLE_LEVELS.map(l => l.name) },
-};
+type Route =
+  | { name: 'home' } | { name: 'map'; subject: SubjectId } | { name: 'play'; subject: SubjectId; levelId: string; from: 'home' | 'map' }
+  | { name: 'place'; subject: SubjectId } | { name: 'gate' } | { name: 'parent' } | { name: 'addChild' };
 
 export default function App() {
   useKeepAwake();
   const [fonts] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold, Andika_700Bold });
   const [ready, setReady] = useState(false);
   const [route, setRoute] = useState<Route>({ name: 'home' });
-  useEffect(() => { loadProgress().then(() => setReady(true)); initVoice(); }, []);
-  // play log: count each minute the game is open on screen
+  const { child, children, settings } = useProfiles();
+
+  useEffect(() => { loadProfiles().then(() => { setReady(true); refreshAccess().catch(() => {}); }); }, []);
+  useEffect(() => { if (child) setVoice(child.voice).catch(() => {}); }, [child?.id, child?.voice]);
   useEffect(() => {
     const t = setInterval(() => { if (AppState.currentState === 'active') logMinute(); }, 60000);
-    return () => clearInterval(t);
+    const sub = AppState.addEventListener('change', st => { if (st !== 'active') { stopVoice(); stopListening(); } });
+    // the weekly report reminder opens the reports, behind the grown-ups check
+    const n = Notifications.addNotificationResponseReceivedListener(r => { if ((r.notification.request.content.data as any)?.type === 'report') setRoute({ name: 'gate' }); });
+    return () => { clearInterval(t); sub.remove(); n.remove(); };
   }, []);
-  const go = (r: Route) => { setRoute(r); setTimeout(() => { try { stopListening(); } catch {} try { stopVoice(); } catch {} }, 0); };
+
+  if (!fonts || !ready) return <View style={{ flex: 1, backgroundColor: '#ece6ff' }} />;
+  const go = (r: Route) => { stopVoice(); stopListening(); setRoute(r); };
   const home = () => go({ name: 'home' });
 
-  if (!fonts || !ready) return <View style={{ flex: 1, backgroundColor: '#ffd6e8' }} />;
   let screen: React.ReactNode;
-  if (route.name === 'home') screen = <Home go={t => { if (t !== 'treasure') logOpen(t); go(t === 'treasure' ? { name: 'treasure' } : { name: 'map', section: t }); }} onParent={() => go({ name: 'parent' })} />;
-  else if (route.name === 'map') screen = <LevelMap section={route.section} {...MAPS[route.section]} onHome={home} onPick={level => go({ name: 'play', section: route.section, level })} />;
+  if (!settings.setup || !children.length) screen = <Onboarding onDone={home} />;
+  else if (route.name === 'addChild') screen = <Onboarding addingChild onDone={() => go({ name: 'parent' })} />;
+  else if (route.name === 'gate') screen = <Frame guide={false}><Gate onPass={() => go({ name: 'parent' })} onCancel={home} /></Frame>;
+  else if (route.name === 'parent') screen = <Parent onClose={home} onAddChild={() => go({ name: 'addChild' })} onRedeem={() => redeemCode().catch(() => {})} />;
+  else if (!child) screen = <Onboarding addingChild onDone={home} />;
+  else if (route.name === 'map') screen = <CourseMap subject={route.subject} onHome={home} onPlay={levelId => go({ name: 'play', subject: route.subject, levelId, from: 'map' })} />;
+  else if (route.name === 'place') screen = <Placement subject={route.subject} onHome={home} onDone={() => go({ name: 'map', subject: route.subject })} />;
   else if (route.name === 'play') {
-    const back = () => go({ name: 'map', section: route.section });
-    const props = { key: route.section + route.level, level: route.level, onMap: back, onHome: home };
-    const S = { bible: Bible, read: HeartWords, phonics: Phonics, math: MathGame, draw: Draw, write: Write, spell: Spell, puzzle: Puzzle, hunt: Hunt }[route.section];
-    screen = <S {...props} />;
-  } else if (route.name === 'treasure') screen = <Treasure onHome={home} />;
-  else screen = <Parent onHome={home} />;
+    const back = () => (route.from === 'map' ? go({ name: 'map', subject: route.subject }) : home());
+    const level = route.levelId.startsWith('help:') ? helpLevel(child, route.levelId) : stations(child, route.subject).list.find(st => st.level.id === route.levelId)?.level;
+    if (!level) screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
+    else {
+      const first = level.make()[0];
+      const props = { key: route.levelId, courseId: route.subject, level, title: level.title, onBack: back, onHome: home };
+      screen = first?.k === 'write' ? <Write {...props} /> : first?.k === 'draw' ? <Draw {...props} /> : <Runner {...props} onNext={(id: string) => go({ name: 'play', subject: route.subject, levelId: id, from: route.from })} />;
+    }
+  } else screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
+
   return (
     <View style={{ flex: 1 }}>
       <StatusBar hidden />

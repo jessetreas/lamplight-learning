@@ -25,7 +25,7 @@ export type SubjectPlan = {
   /** where the placement check put the child: index into the subject's whole K-5 skill list (adaptive) */
   placedAt?: number;
 };
-export type Plan = { path: PathId; subjects: Partial<Record<SubjectId, SubjectPlan>>; daysPerWeek: 3 | 4 | 5 };
+export type Plan = { path: PathId; subjects: Partial<Record<SubjectId, SubjectPlan>>; daysPerWeek: 3 | 4 | 5; /** let the child open any station, not just the next one */ free?: boolean };
 
 export type LevelResult = { stars: number; best: number; plays: number; last: string };
 export type Child = {
@@ -40,7 +40,9 @@ export type Child = {
   levels: Record<string, LevelResult>;
   treasure: number;
   /** items missed on earlier days, brought back for practice: course id -> list */
-  review: Record<string, { key: string; day: string; item: any }[]>;
+  review: Record<string, { key: string; day: string; item: any; skill?: string }[]>;
+  /** skill id -> how many times the app has taught it another way, and the last way used */
+  help?: Record<string, { tries: number; last: string; ways: string[] }>;
   /** day -> minutes played and levels finished */
   log: Record<string, { minutes: number; levels: number }>;
 };
@@ -132,10 +134,10 @@ export function logMinute() {
 }
 
 /* ---------- practice: things missed come back on a later day ---------- */
-export function recordMiss(course: string, key: string, item: any) {
+export function recordMiss(course: string, key: string, item: any, skill?: string) {
   const c = activeChild(); if (!c) return;
   const list = (c.review[course] ?? []).filter(r => r.key !== key);
-  updateChild(c.id, { review: { ...c.review, [course]: [...list, { key, day: today(), item }].slice(-15) } });
+  updateChild(c.id, { review: { ...c.review, [course]: [...list, { key, day: today(), item, skill }].slice(-15) } });
 }
 export function clearReview(course: string, key: string) {
   const c = activeChild(); if (!c || !c.review[course]) return;

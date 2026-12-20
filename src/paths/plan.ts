@@ -18,7 +18,7 @@ export function skillStars(child: Child, s: Skill): number {
 export const mastered = (child: Child, s: Skill) => skillStars(child, s) >= 2;
 /** How shaky a skill is: misses waiting in review plus missing stars. */
 function weakness(child: Child, s: Skill): number {
-  const misses = Object.values(child.review).flat().filter(r => r.key.startsWith(s.id)).length;
+  const misses = Object.values(child.review).flat().filter(r => r.skill === s.id).length;
   const played = [1, 2, 3, 4, 5].some(d => child.levels[`${s.id}:d${d}`]);
   return played ? misses + (3 - skillStars(child, s)) : 0;
 }

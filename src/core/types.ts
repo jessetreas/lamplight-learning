@@ -49,6 +49,8 @@ export type Item =
   | { k: 'story'; title: string; steps: { e: string; cap: string; tell: string }[] }
   /** Follow spoken drawing directions. */
   | { k: 'draw'; mission: any }
+  /** A short narrated lesson: the guide walks through an example, one step per tap. Not scored. */
+  | { k: 'teach'; title: string; steps: { text: string; visual?: Visual }[] }
   /** Read a passage, then answer the questions after it (they carry passage: id). */
   | { k: 'passage'; id: string; title: string; text: string; say?: boolean; ref?: string };
 
@@ -62,7 +64,7 @@ export const SUBJECTS: Record<SubjectId, { name: string; emoji: string; color: s
   reading: { name: 'Reading', emoji: '📚', color: '#8a63e8' },
   spelling: { name: 'Spelling', emoji: '✏️', color: '#2fa6d8' },
   language: { name: 'Language', emoji: '📝', color: '#e0713c' },
-  math: { name: 'Math', emoji: '➕', color: '#33b56f' },
+  math: { name: 'Math', emoji: '🔢', color: '#33b56f' },
   writing: { name: 'Handwriting', emoji: '🖍️', color: '#d35fd0' },
   science: { name: 'Science', emoji: '🔬', color: '#16a5a0' },
   history: { name: 'Heritage', emoji: '🗺️', color: '#c9533f' },

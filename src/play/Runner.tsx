@@ -13,6 +13,7 @@ import StoryPlay from '../screens/StoryPlay';
 import { MicRow } from '../screens/common';
 import type { Item, Level } from '../core/types';
 import { activeChild, clearReview, finishLevel, PASS, recordMiss, reviewFor, starsFor } from '../core/profile';
+import { helpId, nextWay, skillOf, teachForItem, usedHelp } from '../skills/help';
 import { say, sayAll, stopVoice } from '../core/voice';
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
@@ -22,8 +23,12 @@ const keyOf = (it: Item) => JSON.stringify(it).slice(0, 160);
 /** The name as the voice says it on its own. */
 export const nameLine = (name: string) => name.trim() + '!';
 
-export default function Runner({ courseId, level, title, onBack, onHome }: {
+export default function Runner({ courseId, level, title, onBack, onHome, check, onNext }: {
   courseId: string; level: Level; title: string; onBack: () => void; onHome: () => void;
+  /** open another station by id (used for "Learn it another way") */
+  onNext?: (levelId: string) => void;
+  /** placement check: one try per question, no stars, no review; reports each answer */
+  check?: { onAnswer: (right: boolean) => void; onEnd: () => void };
 }) {
   const s = useScale();
   const { p } = useWorld();
@@ -31,7 +36,7 @@ export default function Runner({ courseId, level, title, onBack, onHome }: {
   const items = useMemo<Item[]>(() => {
     const made = level.make();
     // a couple of things missed on an earlier day come back first (not inside reading passages)
-    const back = made.some(i => i.k === 'passage') ? [] : reviewFor(courseId).map(r => r.item as Item);
+    const back = check || made.some(i => i.k === 'passage') ? [] : reviewFor(courseId).map(r => r.item as Item);
     return [...back, ...made];
   }, [round]);
   const [pos, setPos] = useState(0);
@@ -44,6 +49,7 @@ export default function Runner({ courseId, level, title, onBack, onHome }: {
   const [done, setDone] = useState<null | { stars: number; passed: boolean }>(null);
   const [passage, setPassage] = useState<Extract<Item, { k: 'passage' }> | null>(null);
   const [lookBack, setLookBack] = useState(false);
+  const [showMe, setShowMe] = useState<Extract<Item, { k: 'teach' }> | null>(null);
   const { shake, style: shakeStyle } = useShake();
   const posRef = useRef(0); posRef.current = pos;
   const it = items[pos];
@@ -54,14 +60,16 @@ export default function Runner({ courseId, level, title, onBack, onHome }: {
     if (it?.k === 'passage') setPassage(it);
   }, [pos, round]);
 
-  const scored = (i: Item) => i.k !== 'passage';
+  const scored = (i: Item) => i.k !== 'passage' && i.k !== 'teach';
   const total = items.filter(scored).length;
 
   const next = () => {
     stopVoice();
     if (pos + 1 >= items.length) {
+      if (check) return check.onEnd();
       const stars = starsFor(mistakes, total);
       const r = finishLevel(level.id, stars);
+      if (level.id.startsWith('help:')) usedHelp(skillOf(level.id), level.title.split(':')[0]);
       setDone({ stars, passed: r.passed });
       return;
     }
@@ -70,6 +78,7 @@ export default function Runner({ courseId, level, title, onBack, onHome }: {
 
   const right = async (after: string[] = []) => {
     if (got) return;
+    if (check) { setGot(true); check.onAnswer(miss === 0); await sayAll(['Okay!']); return next(); }
     setGot(true); setBusy(true); setCheer(c => c + 1); setFire(f => f + 1);
     if (miss === 0) clearReview(courseId, keyOf(it));
     const here = pos;
@@ -77,12 +86,17 @@ export default function Runner({ courseId, level, title, onBack, onHome }: {
     if (posRef.current === here) { await wait(350); if (posRef.current === here) next(); }
   };
   const wrong = async (after: string[] = []) => {
+    if (check) { if (got) return; setGot(true); check.onAnswer(false); await sayAll(['Okay!']); return next(); }
     shake(); setMiss(m => m + 1); setMistakes(m => m + 1);
-    if (it.k !== 'passage' && it.k !== 'story') recordMiss(courseId, keyOf(it), it);
+    if (it.k !== 'passage' && it.k !== 'story') recordMiss(courseId, keyOf(it), it, level.id.split(':')[0]);
     await sayAll([TRY[miss % TRY.length], ...after]);
   };
 
-  if (done) return <Frame title={title} onHome={onHome} cheer={done.passed ? 1 : 0}><LevelDone {...done} onAgain={() => setRound(r => r + 1)} onBack={onBack} /></Frame>;
+  if (done) {
+    const sk = skillOf(level.id), c = activeChild();
+    const another = onNext && !done.passed && !level.id.startsWith('help:') && c ? () => onNext(helpId(sk)) : undefined;
+    return <Frame title={title} onHome={onHome} cheer={done.passed ? 1 : 0}><LevelDone {...done} wayTitle={another && c ? nextWay(c, sk).title : undefined} onAnother={another} onAgain={() => setRound(r => r + 1)} onBack={onBack} /></Frame>;
+  }
   if (!it) return <Frame title={title} onHome={onHome}><View /></Frame>;
 
   const common = { it, onRight: right, onWrong: wrong, miss, got, busy };
@@ -93,6 +107,7 @@ export default function Runner({ courseId, level, title, onBack, onHome }: {
   else if (it.k === 'hunt') body = <HuntItem {...common} it={it} />;
   else if (it.k === 'speak') body = <SpeakItem {...common} it={it} next={next} />;
   else if (it.k === 'passage') body = <PassageItem it={it} onNext={next} />;
+  else if (it.k === 'teach') body = <TeachCard it={it} onDone={next} />;
   else if (it.k === 'story') body = (
     <View style={{ flex: 1, paddingLeft: 210 * s, paddingTop: 14 * s, paddingBottom: 8 * s }}>
       <StoryPlay key={pos + '-' + round} story={toStory(it)} onMiss={() => { shake(); setMistakes(m => m + 1); }} onDone={() => right([])} />
@@ -103,12 +118,22 @@ export default function Runner({ courseId, level, title, onBack, onHome }: {
     <Frame title={title} onHome={onHome} onSkip={() => { stopVoice(); next(); }} cheer={cheer}>
       <ProgressBar value={pos / items.length} />
       <Animated.View style={[{ flex: 1 }, shakeStyle]}>{body}</Animated.View>
-      {miss >= 2 && !got && it.k !== 'story' && it.k !== 'passage' && (
+      {miss >= 2 && !got && !check && it.k !== 'story' && it.k !== 'passage' && it.k !== 'teach' && teachForItem(level.id, it) && (
+        <View style={{ position: 'absolute', right: 120 * s, bottom: 10 * s }}>
+          <Btn3D onPress={() => setShowMe(teachForItem(level.id, it) as any)} color={p.main} shade={p.deep} w={190 * s} h={90 * s} radius={30 * s}><Text style={{ fontFamily: F.bubble, fontSize: 26 * s, color: '#fff' }}>💡 Show me</Text></Btn3D>
+        </View>
+      )}
+      {miss >= 2 && !got && it.k !== 'story' && it.k !== 'passage' && it.k !== 'teach' && (
         <View style={{ position: 'absolute', right: 6 * s, bottom: 10 * s }}>
           <Btn3D onPress={next} color="#fff" shade={p.soft} w={96 * s} h={90 * s} round><Arrow size={46 * s} color={p.deep} /></Btn3D>
         </View>
       )}
       <Burst fire={fire} />
+      <Modal visible={!!showMe} transparent animationType="fade" onRequestClose={() => setShowMe(null)}>
+        <View style={{ flex: 1, backgroundColor: 'rgba(20,10,40,0.45)', justifyContent: 'center' }}>
+          {showMe && <TeachCard it={showMe} onDone={() => { stopVoice(); setShowMe(null); }} />}
+        </View>
+      </Modal>
       <Modal visible={lookBack} transparent animationType="fade" onRequestClose={() => setLookBack(false)}>
         <Pressable onPress={() => setLookBack(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}>
           {passage && <PassageCard it={passage} maxH={640 * s} />}
@@ -373,7 +398,7 @@ function PassageItem({ it, onNext }: { it: Extract<Item, { k: 'passage' }>; onNe
 }
 
 /* ---------- end of level ---------- */
-export function LevelDone({ stars, passed, onAgain, onBack }: { stars: number; passed: boolean; onAgain: () => void; onBack: () => void }) {
+export function LevelDone({ stars, passed, onAgain, onBack, onAnother, wayTitle }: { stars: number; passed: boolean; onAgain: () => void; onBack: () => void; onAnother?: () => void; wayTitle?: string }) {
   const s = useScale();
   const { p, world } = useWorld();
   const [fire, setFire] = useState(0);
@@ -382,7 +407,7 @@ export function LevelDone({ stars, passed, onAgain, onBack }: { stars: number; p
     const c = activeChild();
     (async () => {
       if (passed) { await sayAll(['You did it!', ...(c ? [nameLine(c.name)] : [])]); await say(`You earned ${stars} ${world.treasure}!`); }
-      else await say('Good try! Get two stars to open the next level. Let’s practice it again.');
+      else await say(onAnother ? 'Good try! Let’s learn this another way. Tap the glowing button.' : 'Good try! Get two stars to open the next level. Let’s practice it again.');
     })();
     return () => stopVoice();
   }, []);
@@ -394,12 +419,41 @@ export function LevelDone({ stars, passed, onAgain, onBack }: { stars: number; p
         <Text style={{ fontFamily: F.round, fontSize: 26 * s, color: p.ink, marginTop: 12 * s, textAlign: 'center', paddingHorizontal: 30 * s }}>
           {passed ? `+${stars} ${world.treasure}  ${world.emoji}` : `Get ${PASS} stars to open the next level.`}
         </Text>
+        {onAnother && (
+          <View style={{ marginTop: 22 * s }}>
+            <Btn3D onPress={onAnother} color={p.main} shade={p.deep} w={484 * s} h={96 * s}><Text style={{ fontFamily: F.bubble, fontSize: 32 * s, color: '#fff' }}>💡 {wayTitle ?? 'Learn it another way'}</Text></Btn3D>
+          </View>
+        )}
         <View style={{ flexDirection: 'row', gap: 24 * s, marginTop: 24 * s }}>
           <Btn3D onPress={onAgain} color={passed ? '#fff' : p.main} shade={passed ? p.soft : p.deep} w={230 * s} h={88 * s}><Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: passed ? p.ink : '#fff' }}>Play again</Text></Btn3D>
           <Btn3D onPress={onBack} color={passed ? p.main : '#fff'} shade={passed ? p.deep : p.soft} w={230 * s} h={88 * s}><Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: passed ? '#fff' : p.ink }}>{passed ? 'Next ›' : 'Map'}</Text></Btn3D>
         </View>
       </View>
       <Burst fire={passed ? fire : 0} />
+    </View>
+  );
+}
+
+/* ---------- a narrated, step-by-step mini lesson ---------- */
+export function TeachCard({ it, onDone }: { it: Extract<Item, { k: 'teach' }>; onDone: () => void }) {
+  const s = useScale();
+  const { p } = useWorld();
+  const [i, setI] = useState(0);
+  const st = it.steps[i];
+  useEffect(() => { const t = setTimeout(() => say(st.text), 350); return () => clearTimeout(t); }, [i, it]);
+  const last = i >= it.steps.length - 1;
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginLeft: 150 * s }}>
+      <View style={{ width: 860 * s, backgroundColor: '#fffdf8', borderRadius: 40 * s, borderWidth: 6 * s, borderColor: '#fff', padding: 30 * s, alignItems: 'center', gap: 16 * s }}>
+        <Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: p.deep }}>💡 {it.title}</Text>
+        {st.visual && <VisualView v={st.visual} max={0.85} />}
+        <Text style={{ fontFamily: F.read, fontSize: 30 * s, lineHeight: 44 * s, color: p.ink, textAlign: 'center' }}>{st.text}</Text>
+        <View style={{ flexDirection: 'row', gap: 10 * s }}>{it.steps.map((_, k) => <View key={k} style={{ width: 14 * s, height: 14 * s, borderRadius: 7 * s, backgroundColor: k <= i ? p.main : '#e5dfee' }} />)}</View>
+        <View style={{ flexDirection: 'row', gap: 20 * s }}>
+          <Btn3D onPress={() => say(st.text)} color="#fff" shade={p.soft} w={210 * s} h={80 * s}><Text style={{ fontFamily: F.bubble, fontSize: 26 * s, color: p.ink }}>🔊 Again</Text></Btn3D>
+          <Btn3D onPress={() => { stopVoice(); last ? onDone() : setI(i + 1); }} color={p.main} shade={p.deep} w={260 * s} h={80 * s}><Text style={{ fontFamily: F.bubble, fontSize: 28 * s, color: '#fff' }}>{last ? "I'm ready! ›" : 'Next ›'}</Text></Btn3D>
+        </View>
+      </View>
     </View>
   );
 }

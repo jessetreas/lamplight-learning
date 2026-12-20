@@ -116,7 +116,7 @@ export default function Write({ courseId, level, title, onBack, onHome }: { cour
       if (posRef.current === here) { await wait(500); if (posRef.current === here) next(); }
       return;
     }
-    setBadCells(bad); setMiss(m => m + 1); setMistakes(m => m + 1); recordMiss(courseId, it.text + it.mode, it);
+    setBadCells(bad); setMiss(m => m + 1); setMistakes(m => m + 1); recordMiss(courseId, it.text + it.mode, it, level.id.split(':')[0]);
     setHint(it.mode === 'trace' ? 'Follow the dots. Start at the green dot!' : 'Try it one more time!');
     await sayAll([it.mode === 'trace' ? 'Follow the dots, nice and neat.' : 'Try it one more time.', it.say]);
     setStrokes(st => st.filter(x => !bad.includes(cellOf(x))));

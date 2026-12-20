@@ -8,7 +8,7 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { SUBJECTS, SubjectId, gradeName } from './types';
 import type { Child, Settings } from './profile';
-import { SKILL } from '../skills/library';
+import { SKILL, Skill } from '../skills/library';
 import { childSubjects } from '../paths/plan';
 
 export type SubjectReport = { subject: SubjectId; stations: number; stars: number; mastered: string[]; practice: string[] };
@@ -25,7 +25,7 @@ export function buildReport(child: Child, days = 7): Report {
     const recent = Object.entries(child.levels).filter(([id, r]) => SKILL[id.split(':')[0]]?.subject === subject && inRange(r.last));
     const stars = recent.length ? recent.reduce((t, [, r]) => t + r.stars, 0) / recent.length : 0;
     const mastered = recent.filter(([id, r]) => id.endsWith(':d5') && r.best >= 2).map(([id]) => SKILL[id.split(':')[0]].title);
-    const practice = [...new Set(Object.values(child.review).flat().map(r => SKILL[r.key.split(':')[0]]).filter(s => s?.subject === subject).map(s => s.title))].slice(0, 4);
+    const practice = [...new Set(Object.values(child.review).flat().map(r => (r.skill ? SKILL[r.skill] : undefined)).filter((s): s is Skill => !!s && s.subject === subject).map(s => s.title))].slice(0, 4);
     return { subject, stations: recent.length, stars: Math.round(stars * 10) / 10, mastered, practice };
   });
   return {

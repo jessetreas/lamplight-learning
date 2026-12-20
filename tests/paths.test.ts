@@ -13,7 +13,7 @@ const child = (grade: Grade, path: PathId, pacing?: PacingId): Child => ({
   plan: { path, daysPerWeek: 5, subjects: { math: { on: true, pacing }, bible: { on: true, pacing } } },
 } as Child);
 
-for (const subject of Object.keys(BY_SUBJECT) as any[]) {
+for (const subject of Object.keys(BY_SUBJECT) as import("../src/core/types").SubjectId[]) {
   for (const g of GRADES) {
     if (!BY_SUBJECT[subject]!.some(s => s.grade === g)) continue;
     for (const pacing of ['standard', 'accelerated', 'mastery', 'spiral', 'gentle'] as PacingId[]) {
@@ -42,3 +42,17 @@ for (const subject of Object.keys(BY_SUBJECT) as any[]) {
 }
 console.log(`paths checked, ${fails} problems`);
 if (fails) process.exit(1);
+
+// every skill can be taught every other way
+import { SKILLS } from '../src/skills/library';
+import { helpLevel, WAYS } from '../src/skills/help';
+let helpFails = 0;
+for (const sk of SKILLS) for (let t = 0; t < WAYS.length; t++) {
+  const c = { ...child(sk.grade, 'comprehensive'), help: { [sk.id]: { tries: t, last: '', ways: [] } } } as Child;
+  const lv = helpLevel(c, `help:${sk.id}`);
+  const items = lv?.make() ?? [];
+  if (!items.some(i => i.k !== 'teach' && i.k !== 'passage')) { helpFails++; if (helpFails < 10) console.log(`✗ help ${sk.id} way ${t}: nothing to practice`); }
+  for (const i of items) if (JSON.stringify(i).match(/NaN|undefined/)) { helpFails++; if (helpFails < 10) console.log(`✗ help ${sk.id} way ${t}: bad text`, JSON.stringify(i).slice(0, 160)); }
+}
+console.log(`help ways checked, ${helpFails} problems`);
+if (helpFails) process.exit(1);
