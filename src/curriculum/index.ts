@@ -4,12 +4,14 @@ import { mathCourse } from './math';
 import { bibleCourse } from './bible';
 import { phonicsCourse, PHONICS_WEEKS } from './phonics';
 import { spellingCourse, SPELLING_WEEKS } from './spelling';
+import { languageCourse } from './language';
 
 const BUILDERS: Partial<Record<SubjectId, (g: Grade) => Course>> = {
   bible: bibleCourse,
   math: mathCourse,
   phonics: phonicsCourse,
   spelling: spellingCourse,
+  language: languageCourse,
 };
 const cache = new Map<string, Course>();
 export function courseFor(subject: SubjectId, grade: Grade): Course | null {

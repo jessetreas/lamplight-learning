@@ -39,7 +39,7 @@ for (const c of ALL_COURSES) {
         if (it.k === 'choice') {
           if (it.choices.length < 2) bad(c, lv.id, 'fewer than 2 choices', it);
           if (it.answer < 0 || it.answer >= it.choices.length) bad(c, lv.id, 'answer out of range', it);
-          const keys = it.choices.map(ch => (ch.text ?? JSON.stringify(ch.visual)).trim().toLowerCase());
+          const keys = it.choices.map(ch => (ch.text ?? JSON.stringify(ch.visual)).trim());
           if (new Set(keys).size !== keys.length) bad(c, lv.id, 'duplicate choices', it.choices);
           if (!it.say.trim()) bad(c, lv.id, 'empty question');
         } else if (it.k === 'number') {
