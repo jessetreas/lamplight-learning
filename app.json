@@ -45,7 +45,8 @@
       ],
       "expo-sharing",
       "expo-mail-composer",
-      "expo-iap"
+      "expo-iap",
+      "./plugins/withoutPush.js"
     ],
     "backgroundColor": "#ffd6e8",
     "splash": {
