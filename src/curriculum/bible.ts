@@ -1,7 +1,9 @@
 // Bible, kindergarten to 2nd grade. Little ones hear a story, put its pictures in order, then answer.
 // Each year adds harder questions (why, what it teaches), more verses, and the books of the Bible.
 // 3rd to 5th grade live in bible35.ts and use passages instead of picture ordering.
-import { Course, Grade, Item, Level, Unit, mc, pick, shuffle } from '../core/types';
+import { Course, Grade, Item, Level, mc, pick, shuffle } from '../core/types';
+import { Week, yearCourse } from './year';
+import { K_MORE, G1_MORE, G1_MORE_VERSES, G2_MORE, G2_MORE_VERSES } from './bibleMore';
 import { ABC, STORIES, QUESTIONS } from '../data/bible';
 import { MV, NT, OT, Q, St, bookBefore, bookNext, bookTestament, bookTiles, facts, mv, qItem, storyBlock, verseFill, verseOrder, verseRef, verseSet } from './bibleKit';
 import { G3_BIBLE, G4_BIBLE, G5_BIBLE } from './bible35';
@@ -28,41 +30,6 @@ const kRefs = (letters: string) => () => shuffle([...pick(kv(letters), 5).map(v 
 const abcNext = (): Item => { const i = Math.floor(Math.random() * 25), v = ABC[i], n = ABC[i + 1]; return mc(`${v.text} Which verse comes next in the ABCs?`, n.text, pick(ABC.filter(x => x !== n && x !== v).map(x => x.text), 2)); };
 const kQs = (): Item[] => pick(QUESTIONS, 8).map(q => qItem([q.q, q.a, q.wrong]));
 
-const K_BIBLE: Unit[] = [
-  { id: 'kb-1', title: 'In the Beginning', levels: [
-    L('bk1', 'Verses A B C', kVerses('ABC')),
-    L('bk2', 'Creation, Adam and Eve', kStory('Creation', 'Adam and Eve')),
-    L('bk3', 'Verses D E F G', kVerses('DEFG')),
-    L('bk4', 'Noah and Abraham', kStory('Noah', 'Abraham')),
-    L('bk5', 'Verses H I J K', kVerses('HIJK')),
-    L('bk6', 'Joseph and Moses', kStory('Joseph', 'Moses')),
-  ] },
-  { id: 'kb-2', title: "God's People", levels: [
-    L('bk7', 'Verses L M N O', kVerses('LMNO')),
-    L('bk8', 'Jericho and Samuel', kStory('Joshua and Jericho', 'Samuel')),
-    L('bk9', 'Verses P Q R S', kVerses('PQRS')),
-    L('bk10', 'David and Daniel', kStory('David and Goliath', 'Daniel')),
-    L('bk11', 'Verses T U V W', kVerses('TUVW')),
-    L('bk12', 'Jonah and Esther', kStory('Jonah', 'Esther')),
-  ] },
-  { id: 'kb-3', title: 'The Life of Jesus', levels: [
-    L('bk13', 'Verses X Y Z', kVerses('XYZ')),
-    L('bk14', 'Christmas, boy Jesus', kStory('Christmas', 'The boy Jesus')),
-    L('bk15', 'Where is it? A to G', kRefs('ABCDEFG')),
-    L('bk16', 'The storm, 5,000 fed', kStory('Jesus calms the storm', 'Jesus feeds the five thousand')),
-    L('bk17', 'Where is it? H to N', kRefs('HIJKLMN')),
-    L('bk18', 'Zacchaeus, Bartimaeus', kStory('Zacchaeus', 'Blind Bartimaeus')),
-    L('bk19', 'Where is it? O to U', kRefs('OPQRSTU')),
-    L('bk20', 'Lost sheep, Samaritan', kStory('The lost sheep', 'The good Samaritan')),
-    L('bk21', 'Where is it? V to Z', kRefs('VWXYZ')),
-    L('bk22', 'Easter, back to heaven', kStory('Easter', 'Jesus goes back to heaven')),
-  ] },
-  { id: 'kb-4', title: 'Review', levels: [
-    L('bk23', 'ABC order', () => Array.from({ length: 8 }, abcNext)),
-    L('bk24', 'Bible questions', kQs),
-    L('bk25', 'Bible champion', () => [...shuffle([...pick(K_VERSES, 2).map(v => verseRef(v, K_VERSES)), ...pick(K_VERSES, 2).map(v => verseFill(v, K_VERSES)), abcNext(), abcNext(), ...kQs().slice(0, 2)]), ...storyBlock(pick(K_STORIES, 1)[0])]),
-  ] },
-];
 
 /* ---------- 1st grade ---------- */
 const G1_VERSES: MV[] = [
@@ -190,29 +157,6 @@ const G1_FACTS: Q[] = [
   ['Who is God\'s Son?', 'Jesus', ['Moses', 'David']], ['Where was Jesus born?', 'Bethlehem', ['Egypt', 'Rome']],
   ['How many disciples did Jesus choose?', 'Twelve', ['Seven', 'Forty']], ['What is it called when we talk to God?', 'Prayer', ['Singing', 'Reading']],
   ['What is sin?', 'Disobeying God', ['Being tired', 'Being little']], ['Why did Jesus die on the cross?', 'To pay for our sins', ['Because He was weak', 'To become king of Rome']],
-];
-const G1_BIBLE: Unit[] = [
-  { id: 'g1b-1', title: 'Beginnings', levels: [
-    L('b1a', 'God created', g1v('Genesis 1:1', 'Psalm 56:3')), L('b1b', 'Cain, Abel and Babel', g1s('Cain and Abel', 'The tower of Babel')),
-    L('b1c', 'Love and joy', g1v('John 14:15', 'Psalm 118:24')), L('b1d', 'Jacob and Esau', g1s('Jacob and Esau')),
-    L('b1e', 'First five books', () => shuffle([...Array.from({ length: 5 }, () => bookNext(OT, 5)), bookTiles(OT, 0, 5), bookTiles(OT, 0, 3)])),
-  ] },
-  { id: 'g1b-2', title: 'Out of Egypt', levels: [
-    L('b1f', 'Kind words', g1v('1 John 4:19', 'Ephesians 4:32')), L('b1g', 'Baby Moses, Red Sea', g1s('Baby Moses', 'The Red Sea')),
-    L('b1h', 'A lamp for my feet', g1v('Psalm 119:105', 'Proverbs 17:17')), L('b1i', 'Manna, Ten Commandments', g1s('Manna from heaven', 'The Ten Commandments')),
-    L('b1j', 'Bible basics', () => facts(G1_FACTS)),
-  ] },
-  { id: 'g1b-3', title: 'Heroes of Faith', levels: [
-    L('b1k', 'A Saviour is born', g1v('Luke 2:11', 'John 3:16')), L('b1l', 'Ruth and Gideon', g1s('Ruth', 'Gideon')),
-    L('b1m', 'Help in trouble', g1v('Psalm 46:1', 'Philippians 4:13')), L('b1n', 'Elijah', g1s('Elijah and the ravens', 'Fire on Mount Carmel')),
-    L('b1o', 'Naaman', g1s('Naaman is healed')),
-  ] },
-  { id: 'g1b-4', title: 'Jesus and His Church', levels: [
-    L('b1p', 'Obey and trust', g1v('Colossians 3:20', '1 Peter 5:7')), L('b1q', 'John and the roof', g1s('John the Baptist', 'Through the roof')),
-    L('b1r', 'He is risen', g1v('Matthew 28:6', 'Matthew 19:14')), L('b1s', 'Lazarus and Paul', g1s('Lazarus', 'Paul meets Jesus')),
-    L('b1t', 'The Gospels', () => shuffle([...Array.from({ length: 4 }, () => bookNext(NT, 4)), bookTiles(NT, 0, 4), bookTiles(NT, 0, 4), bookTestament(), bookTestament()])),
-    L('b1u', '1st grade review', () => shuffle([...pick(G1_VERSES, 3).map(v => verseFill(v, G1_VERSES)), ...pick(G1_VERSES, 2).map(v => verseRef(v, G1_VERSES)), ...facts(G1_FACTS, 3)]).concat(storyBlock(pick(G1_STORIES, 1)[0]))),
-  ] },
 ];
 
 /* ---------- 2nd grade: longer stories, "why" questions, books of the Bible ---------- */
@@ -357,31 +301,55 @@ const WHO_SAID: Q[] = [
   ['Who asked God for wisdom?', 'Solomon', ['Saul', 'Samson']], ['Who said, "We can take the land"?', 'Joshua and Caleb', ['The ten spies', 'Aaron and Miriam']],
   ['Who said, "My son was lost and is found"?', 'The father of the prodigal son', ['A shepherd', 'A king']], ['Who said, "Here is water"?', 'The man from Ethiopia', ['Philip', 'Peter']],
 ];
-const G2_BIBLE: Unit[] = [
-  { id: 'g2b-1', title: 'Courage and Trust', levels: [
-    L('b2a', 'Be strong', g2v('Joshua 1:9', 'Psalm 119:11')), L('b2b', 'Spies and Deborah', g2s('Twelve spies', 'Deborah')),
-    L('b2c', 'Trust and thanks', g2v('Proverbs 3:5', '1 Thessalonians 5:18')), L('b2d', 'Hannah and Samuel', g2s('Hannah and Samuel')),
-    L('b2e', 'Law and history books', () => shuffle([...Array.from({ length: 4 }, () => bookNext(OT, 12)), bookTiles(OT, 0, 5), bookTiles(OT, 5, 4), bookTiles(OT, 9, 4), bookBefore(OT, 12)])),
-  ] },
-  { id: 'g2b-2', title: 'Kings and Prophets', levels: [
-    L('b2f', 'The gift of God', g2v('Romans 6:23', '1 John 1:9')), L('b2g', 'David and Jonathan', g2s('David and Jonathan')),
-    L('b2h', 'Shine and serve', g2v('Matthew 5:16', 'Galatians 6:2')), L('b2i', 'Solomon and the furnace', g2s('Wise King Solomon', 'The fiery furnace')),
-    L('b2j', 'Nehemiah', g2s('Nehemiah builds the wall')),
-    L('b2k', 'Poetry and prophets', () => shuffle([...Array.from({ length: 4 }, () => bookNext(OT, 27)), bookTiles(OT, 17, 5), bookTiles(OT, 22, 5), bookTestament(), bookTestament()])),
-  ] },
-  { id: 'g2b-3', title: 'Jesus Teaches', levels: [
-    L('b2l', 'Wonderfully made', g2v('Psalm 139:14', 'John 14:6')), L('b2m', 'Nicodemus and the well', g2s('Jesus and Nicodemus', 'The woman at the well')),
-    L('b2n', 'Always the same', g2v('Hebrews 13:8', 'Proverbs 15:1')), L('b2o', 'Prodigal son, ten lepers', g2s('The prodigal son', 'Ten lepers')),
-    L('b2p', 'Mary and Martha', g2s('Mary and Martha', 'The Last Supper')),
-    L('b2q', 'Who said it?', () => facts(WHO_SAID)),
-  ] },
-  { id: 'g2b-4', title: 'The Church Grows', levels: [
-    L('b2r', 'Wings as eagles', g2v('Isaiah 40:31', 'Mark 16:15')), L('b2s', 'Philip, Paul and Silas', g2s('Philip and the traveler', 'Paul and Silas in jail')),
-    L('b2t', 'The Lord is my shepherd', g2v('Psalm 23:1', 'Micah 6:8')), L('b2u', 'Shipwreck', g2s('Shipwreck')),
-    L('b2v', 'New Testament books', () => shuffle([...Array.from({ length: 4 }, () => bookNext(NT, 14)), bookTiles(NT, 0, 5), bookTiles(NT, 5, 4), bookTiles(NT, 9, 4)])),
-    L('b2w', '2nd grade review', () => shuffle([...pick(G2_VERSES, 3).map(v => verseFill(v, G2_VERSES)), ...pick(G2_VERSES, 2).map(v => verseRef(v, G2_VERSES)), ...facts(WHO_SAID, 2), bookNext(OT), bookNext(NT)]).concat(storyBlock(pick(G2_STORIES, 1)[0]))),
-  ] },
-];
 
-export const BIBLE: Record<Grade, Unit[]> = { 0: K_BIBLE, 1: G1_BIBLE, 2: G2_BIBLE, 3: G3_BIBLE, 4: G4_BIBLE, 5: G5_BIBLE };
-export const bibleCourse = (g: Grade): Course => ({ id: `bible-${g}`, subject: 'bible', grade: g, title: 'Bible', units: BIBLE[g] });
+
+/* ---------- the year, week by week: one story and one memory verse each week ---------- */
+function storyWeek(story: St, verses: MV[], pool: MV[], extra: () => Item[] = () => []): Week {
+  const fills = () => verses.map(v => verseFill(v, pool));
+  return {
+    title: story.title,
+    days: [story.title, `Verse: ${verses.map(v => v.ref).join(', ')}`, 'Go further'],
+    make: d => {
+      const st = storyBlock(story), qs = st.slice(1);
+      if (d === 1) return [...st, ...fills()];
+      if (d === 2) return shuffle([...fills(), ...verses.map(verseOrder), ...pick(qs, 2), verseRef(verses[0], pool)]);
+      return shuffle([...qs, ...fills(), ...verses.map(v => verseRef(v, pool)), ...extra()]);
+    },
+  };
+}
+const byTitle = (list: St[], t: string) => { const s = list.find(x => x.title === t); if (!s) throw new Error('No story ' + t); return s; };
+
+const K_ALL = [...K_STORIES, ...K_MORE];
+const K_ORDER = ['Creation', 'Adam and Eve', 'Noah', 'Abraham', "Jacob's dream", 'Joseph', 'Moses', 'The burning bush', 'Water from the rock', "Balaam's donkey",
+  'Joshua and Jericho', 'Samuel', 'David and Goliath', "Elisha's little room", 'Joash, the boy king', 'Daniel', 'Jonah', 'Esther', 'Christmas', 'The boy Jesus',
+  'Fishers of men', 'Jesus blesses the children', 'The wise and foolish builders', 'Jesus calms the storm', 'Jesus feeds the five thousand', 'Jesus walks on water',
+  "Jairus' daughter", 'Zacchaeus', 'Blind Bartimaeus', 'The lost sheep', 'The lost coin', 'The good Samaritan', "The widow's two coins", 'Easter', 'Jesus goes back to heaven', 'Dorcas helps others'];
+const K_WEEKS: Week[] = K_ORDER.map((t, i) => {
+  const vs = i < 26 ? [K_VERSES[i]] : pick(K_VERSES, 2);
+  return storyWeek(byTitle(K_ALL, t), vs, K_VERSES, () => (i >= 26 ? [abcNext(), abcNext()] : pick(QUESTIONS, 2).map(q => qItem([q.q, q.a, q.wrong]))));
+});
+
+const G1_ALL = [...G1_STORIES, ...G1_MORE], G1_V = [...G1_VERSES, ...G1_MORE_VERSES];
+const G1_ORDER = ['Cain and Abel', 'The tower of Babel', 'Isaac and Rebekah', 'Jacob and Esau', "Joseph's coat", 'Joseph forgives', 'Baby Moses', 'The plagues on Egypt', 'The Red Sea',
+  'Manna from heaven', 'The Ten Commandments', 'The golden calf', 'The bronze snake', 'Rahab and the spies', 'Gideon', 'Samson', 'Ruth', 'Samuel anoints David', 'David spares Saul',
+  'Solomon builds the temple', 'Elijah and the ravens', 'Fire on Mount Carmel', 'Naaman is healed', 'The floating axe head', 'Daniel eats vegetables', 'John the Baptist',
+  'Jesus at the wedding', 'Jesus chooses twelve', 'Through the roof', "The soldier's servant", 'Jesus goes to the temple', 'The rich young ruler', 'Lazarus', 'Peter heals a lame man',
+  'Paul meets Jesus', 'Peter escapes from prison'];
+const g1Extra = (i: number) => () => i < 6 ? [bookNext(OT, 5), bookTiles(OT, 0, Math.min(5, 3 + (i % 3)))] : i >= 26 && i < 30 ? [bookNext(NT, 4), bookTiles(NT, 0, 4)] : [...facts(G1_FACTS, 1), bookTestament()];
+const G1_WEEKS: Week[] = G1_ORDER.map((t, i) => storyWeek(byTitle(G1_ALL, t), [G1_V[i]], G1_V, g1Extra(i)));
+
+const G2_ALL = [...G2_STORIES, ...G2_MORE], G2_V = [...G2_VERSES, ...G2_MORE_VERSES];
+const G2_ORDER = ['Abraham and Lot', 'Joseph in prison', 'The burning bush and the call', 'Aaron and Hur', 'Twelve spies', "Achan's secret sin", "Caleb's mountain", 'Deborah',
+  "Gideon's fleece", 'Hannah and Samuel', 'Saul disobeys', 'David and Jonathan', 'Wise Abigail', 'Wise King Solomon', 'A still small voice', "Jehoshaphat's choir", "Hezekiah's prayer",
+  'Jeremiah in the pit', 'The fiery furnace', 'Writing on the wall', 'Nehemiah builds the wall', 'Jesus and Nicodemus', 'The woman at the well', 'The man born blind',
+  'The parable of the sower', 'The unforgiving servant', 'The prodigal son', 'The rich fool', 'Ten lepers', 'Mary and Martha', 'The Last Supper', 'The road to Emmaus',
+  'Philip and the traveler', 'Peter and Cornelius', 'Paul and Silas in jail', 'Shipwreck'];
+const g2Extra = (i: number) => () => i < 12 ? [bookNext(OT, 17), bookBefore(OT, 17)] : i < 21 ? [bookNext(OT), bookTiles(OT, 17 + (i % 3) * 3, 4)] : i < 30 ? [bookNext(NT, 14), ...facts(WHO_SAID, 1)] : [bookNext(NT), bookTiles(NT, 5 + (i % 4) * 3, 4), ...facts(WHO_SAID, 1)];
+const G2_WEEKS: Week[] = G2_ORDER.map((t, i) => storyWeek(byTitle(G2_ALL, t), [G2_V[i]], G2_V, g2Extra(i)));
+
+export const BIBLE_WEEKS: Partial<Record<Grade, Week[]>> = { 0: K_WEEKS, 1: G1_WEEKS, 2: G2_WEEKS };
+export function bibleCourse(g: Grade): Course {
+  const w = BIBLE_WEEKS[g];
+  if (w) return yearCourse('bible', g, 'Bible', `b${g}`, w);
+  return { id: `bible-${g}`, subject: 'bible', grade: g, title: 'Bible', units: g === 3 ? G3_BIBLE : g === 4 ? G4_BIBLE : G5_BIBLE };
+}
