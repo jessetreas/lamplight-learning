@@ -1,0 +1,54 @@
+{
+  "expo": {
+    "name": "Lamplight",
+    "slug": "lamplight-learning",
+    "version": "1.0.0",
+    "orientation": "landscape",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": true,
+      "requireFullScreen": true,
+      "bundleIdentifier": "com.jessetreas.lamplight",
+      "buildNumber": "1",
+      "infoPlist": {
+        "NSMicrophoneUsageDescription": "Lamplight listens when your child reads a word out loud, so it can tell them if they got it right. Nothing is recorded or sent anywhere.",
+        "NSSpeechRecognitionUsageDescription": "Lamplight checks the words your child reads out loud, right on this device.",
+        "ITSAppUsesNonExemptEncryption": false,
+        "UIRequiresFullScreen": true,
+        "NSPhotoLibraryUsageDescription": "Lamplight does not use your photos. This is required by a code library the app includes.",
+        "NSPhotoLibraryAddUsageDescription": "Lamplight does not save to your photos. This is required by a code library the app includes.",
+        "NSCameraUsageDescription": "Lamplight does not use the camera. This is required by a code library the app includes."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-audio",
+      "expo-font",
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Lamplight listens when your child reads a word out loud, so it can tell them if they got it right. Nothing is recorded or sent anywhere.",
+          "speechRecognitionPermission": "Lamplight checks the words your child reads out loud, right on this device."
+        }
+      ]
+    ],
+    "backgroundColor": "#ffd6e8",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#ffd6e8"
+    }
+  }
+}
