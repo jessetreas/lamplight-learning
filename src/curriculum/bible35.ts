@@ -430,3 +430,25 @@ const G3_ORDER = ['creation', 'fall', 'flood', 'babel', 'abraham', 'provide', 'i
   'esther3', 'return', 'nehemiah3'];
 const g3Extra = (i: number) => () => i % 3 === 0 ? [whichFirst(), ...facts(G3_FACTS, 1)] : i % 3 === 1 ? [bookNext(OT), bookDivision()] : [timelineTiles(), bookBefore(OT)];
 export const G3_WEEKS: Week[] = G3_ORDER.map((id, i) => passageWeek(G3_ALL.find(p => p.id === id)!, [G3_V[i]], G3_V, g3Extra(i)));
+
+import { G4_MORE, G4_MORE_VERSES } from './bible4More';
+const G4_ALL = [...G4, ...G4_MORE], G4_V = [...G4_VERSES, ...G4_MORE_VERSES];
+const G4_ORDER = ['forerunner', 'prophecy', 'annunciation', 'nativity', 'boyjesus', 'baptism4', 'temptation', 'calling', 'miracles', 'nicodemus4', 'well4', 'paralytic4',
+  'matthew4', 'sermon', 'centurion4', 'storm4', 'jairus4', 'parables', 'kingdomparables', 'peter', 'transfiguration', 'prayer4', 'lost4', 'shepherd4', 'lazarus4',
+  'richruler4', 'zacchaeus4', 'triumphal', 'temple4', 'supper4', 'peterdenial', 'cross', 'resurrection', 'emmaus4', 'ascension4', 'threeoffices'];
+const g4Extra = (i: number) => () => i % 3 === 0 ? [iAm(), ...facts(G4_FACTS, 1)] : i % 3 === 1 ? [bookNext(NT), bookDivision()] : [...facts(G4_FACTS, 1), bookNext(OT)];
+export const G4_WEEKS: Week[] = G4_ORDER.map((id, i) => {
+  const p = G4_ALL.find(x => x.id === id); if (!p) throw new Error('missing passage ' + id);
+  return passageWeek(p, [G4_V[i]], G4_V, g4Extra(i));
+});
+
+import { G5_MORE, G5_MORE_VERSES } from './bible5More';
+const G5_ALL = [...G5, ...G5_MORE], G5_V = [...G5_VERSES, ...G5_MORE_VERSES];
+const G5_ORDER = ['bigstory', 'scripture', 'godis5', 'pentecost', 'council4', 'ananias', 'stephen', 'philip5', 'saul5', 'cornelius5', 'antioch5', 'lystra5', 'council',
+  'journeys', 'philippi5', 'berea', 'athens5', 'corinth5', 'ephesus5', 'miletus5', 'arrest5', 'agrippa5', 'shipwreck5', 'romansroad', 'love5', 'galatians5', 'armor',
+  'philippians5', 'colossians5', 'timothy5', 'hebrews5', 'hebrews11', 'james5', 'peter5', 'john5', 'revelation'];
+const g5Extra = (i: number) => () => i % 4 === 0 ? [...facts(DOCTRINE, 2)] : i % 4 === 1 ? [bookNext(NT), bookDivision()] : i % 4 === 2 ? [...facts(STUDY, 1), fruitItem()] : [armorItem(), bookBefore(NT)];
+export const G5_WEEKS: Week[] = G5_ORDER.map((id, i) => {
+  const p = G5_ALL.find(x => x.id === id); if (!p) throw new Error('missing passage ' + id);
+  return passageWeek(p, [G5_V[i]], G5_V, g5Extra(i));
+});
