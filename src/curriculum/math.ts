@@ -1,11 +1,11 @@
 // Math, kindergarten through 5th grade. The order follows the usual Christian-school scope
 // and sequence (number sense and facts early, then place value, regrouping, the four operations,
 // fractions and decimals), and every problem is made fresh each time a level is played.
-import { Course, Grade, Item, Level, Unit, Visual, mc, mcNum, one, pick, rnd, shuffle } from '../core/types';
+import { Course, Grade, Item, Visual, mc, mcNum, one, pick, rnd, shuffle } from '../core/types';
+import { Day, Week, genWeek, yearCourse } from './year';
 
 const N = (n: number) => String(n);
 const many = (n: number, f: (i: number) => Item): Item[] => Array.from({ length: n }, (_, i) => f(i));
-const L = (id: string, title: string, make: () => Item[]): Level => ({ id, title, make });
 const num = (say: string, answer: number | string, extra: Partial<Extract<Item, { k: 'number' }>> = {}): Item => ({ k: 'number', say, answer, ...extra });
 const big = (text: string): Visual => ({ v: 'big', text, font: 'math' });
 const EMOJI = ['🍎', '⭐', '🐟', '🌸', '🎈', '🐞', '🍪', '🚗', '🦋', '🍓'];
@@ -91,38 +91,6 @@ const half = (): Item => { const isHalf = Math.random() < 0.5; return mc('Is thi
 const countBy = (step: number, max: number): Item => { const start = step * rnd(1, Math.max(1, max / step - 3)), seq = [0, 1, 2].map(i => start + i * step); return mcNum(`Count by ${step}s. ${seq.join(', ')}, what comes next?`, start + 3 * step, { read: seq.join(', ') + ', ?' }, step); };
 const compareSign = (max: number): Item => { const a = rnd(0, max), b = rnd(0, max); return mc(`Which sign goes between ${a} and ${b}?`, a > b ? '>' : a < b ? '<' : '=', ['>', '<', '='].filter(x => x !== (a > b ? '>' : a < b ? '<' : '=')), { read: `${a}  ?  ${b}` }); };
 
-const K_MATH: Unit[] = [
-  { id: 'k-num', title: 'Numbers and Counting', levels: [
-    L('mk1', 'Count to 5', () => many(8, () => countIt(5))),
-    L('mk2', 'Count to 10', () => many(8, () => countIt(10))),
-    L('mk3', 'Ten frames', () => many(8, () => tenFrame(10))),
-    L('mk4', 'Before and after', () => shuffle([...many(4, () => nextNum(10)), ...many(4, () => before(10))])),
-    L('mk5', 'Bigger number', () => many(8, () => whichMore(10))),
-    L('mk6', 'Count to 20', () => many(8, () => countIt(20))),
-    L('mk7', 'Numbers to 20', () => shuffle([...many(3, () => nextNum(20)), ...many(3, () => before(20)), ...many(2, () => whichMore(20))])),
-    L('mk8', 'Count by 10s to 100', () => many(8, () => countBy(10, 100))),
-  ] },
-  { id: 'k-shape', title: 'Shapes and Patterns', levels: [
-    L('mk9', 'Shapes', () => many(8, shape2d)),
-    L('mk10', 'Patterns', () => many(8, pattern)),
-    L('mk11', 'First, second, third', () => many(8, ordinal)),
-  ] },
-  { id: 'k-add', title: 'Adding and Taking Away', levels: [
-    L('mk12', 'Adding to 5', () => many(8, () => addPics(5))),
-    L('mk13', 'Taking away from 5', () => many(8, () => subPics(5))),
-    L('mk14', 'Adding to 10', () => many(8, () => addPics(10))),
-    L('mk15', 'Taking away from 10', () => many(8, () => subPics(10))),
-    L('mk16', 'Adding and taking away', () => shuffle([...many(4, () => addPics(10)), ...many(4, () => subPics(10))])),
-  ] },
-  { id: 'k-world', title: 'Money, Time and More', levels: [
-    L('mk17', 'Penny, nickel, dime', () => many(8, () => coinName(['p', 'n', 'd']))),
-    L('mk18', 'Time to the hour', () => many(8, hour)),
-    L('mk19', 'Halves', () => many(8, half)),
-    L('mk20', 'Count by 5s', () => many(8, () => countBy(5, 50))),
-    L('mk21', 'Greater than, less than', () => many(8, () => compareSign(20))),
-    L('mk22', 'Kindergarten review', () => shuffle([countIt(20), addPics(10), subPics(10), shape2d(), pattern(), hour(), coinName(['p', 'n', 'd']), compareSign(20), countBy(10, 100)])),
-  ] },
-];
 
 /* ---------- 1st grade ---------- */
 const fact = (op: '+' | '-', max: number, word = false): Item => {
@@ -161,38 +129,6 @@ const graphRead = (): Item => {
 };
 const numberWord = (): Item => { const W = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty']; const n = rnd(0, 20); return mc(`Which word means ${n}?`, W[n], pick(W.filter((_, i) => i !== n), 2), { visual: big(String(n)) }); };
 
-const G1_MATH: Unit[] = [
-  { id: 'g1-facts', title: 'Addition and Subtraction Facts', levels: [
-    L('m1a', 'Adding to 10', () => many(10, () => fact('+', 10))),
-    L('m1b', 'Subtracting from 10', () => many(10, () => fact('-', 10))),
-    L('m1c', 'Missing numbers', () => many(8, () => missingAddend(10))),
-    L('m1d', 'Adding to 18', () => many(10, () => fact('+', 18))),
-    L('m1e', 'Subtracting from 18', () => many(10, () => fact('-', 18))),
-    L('m1f', 'Fact families mix', () => many(12, () => fact(one(['+', '-']), 18))),
-    L('m1g', 'Story problems', () => many(6, () => fact(one(['+', '-']), 12, true))),
-  ] },
-  { id: 'g1-place', title: 'Place Value', levels: [
-    L('m1h', 'Tens and ones', () => many(8, () => placeTens(99))),
-    L('m1i', 'Which place?', () => many(8, () => tensDigit(99))),
-    L('m1j', 'Count by 2s, 5s, 10s', () => shuffle([...many(3, () => countBy(2, 30)), ...many(3, () => countBy(5, 60)), ...many(3, () => countBy(10, 100))])),
-    L('m1k', 'Odd and even', () => many(8, () => oddEven(30))),
-    L('m1l', 'Compare numbers', () => many(8, () => compareSign(100))),
-    L('m1m', 'Number words', () => many(8, numberWord)),
-  ] },
-  { id: 'g1-two', title: 'Two-Digit Numbers', levels: [
-    L('m1n', 'Add two-digit numbers', () => many(8, () => twoDigitAdd(false))),
-    L('m1o', 'Subtract two-digit numbers', () => many(8, () => twoDigitAdd(false, '-'))),
-  ] },
-  { id: 'g1-world', title: 'Money, Time, Measuring', levels: [
-    L('m1p', 'Coins', () => many(8, () => coinName(['p', 'n', 'd', 'q']))),
-    L('m1q', 'Counting coins', () => many(8, () => coinCount(['p', 'n', 'd'], rnd(2, 4)))),
-    L('m1r', 'Time to the half hour', () => many(8, halfHour)),
-    L('m1s', 'Inches', () => many(8, measureIn)),
-    L('m1t', 'Fractions: halves, thirds, fourths', () => many(8, () => fractionName([2, 3, 4]))),
-    L('m1u', 'Graphs', () => many(6, graphRead)),
-    L('m1v', '1st grade review', () => shuffle([fact('+', 18), fact('-', 18), fact('+', 12, true), placeTens(99), oddEven(40), compareSign(100), twoDigitAdd(false), coinCount(['p', 'n', 'd', 'q'], 3), halfHour(), fractionName([2, 3, 4]), graphRead()])),
-  ] },
-];
 
 /* ---------- 2nd grade ---------- */
 const place3 = (): Item => { const h = rnd(1, 9), t = rnd(0, 9), o = rnd(0, 9), n = h * 100 + t * 10 + o; return one([
@@ -216,34 +152,6 @@ const mulIntro = (facts: number[]): Item => { const a = one(facts), b = rnd(1, 1
 const moneyTotal = (): Item => coinCount(['p', 'n', 'd', 'q'], rnd(3, 6));
 const evenOddSum = (): Item => fact(one(['+', '-']), 20, true);
 
-const G2_MATH: Unit[] = [
-  { id: 'g2-review', title: 'Facts and Place Value', levels: [
-    L('m2a', 'Fact review', () => many(12, () => fact(one(['+', '-']), 18))),
-    L('m2b', 'Hundreds, tens, ones', () => many(8, place3)),
-    L('m2c', 'Compare to 1,000', () => many(8, () => compareSign(999))),
-    L('m2d', 'Round to tens', () => many(8, round10)),
-  ] },
-  { id: 'g2-regroup', title: 'Regrouping', levels: [
-    L('m2e', 'Adding with regrouping', () => many(8, () => twoDigitAdd(true))),
-    L('m2f', 'Subtracting with regrouping', () => many(8, () => twoDigitAdd(true, '-'))),
-    L('m2g', 'Three-digit adding', () => many(8, () => add3('+'))),
-    L('m2h', 'Three-digit subtracting', () => many(8, () => add3('-'))),
-    L('m2i', 'Story problems', () => many(8, evenOddSum)),
-  ] },
-  { id: 'g2-mult', title: 'Starting Multiplication', levels: [
-    L('m2j', 'Groups of 2, 5, 10', () => many(8, () => mulIntro([2, 5, 10]))),
-    L('m2k', 'Groups of 3 and 4', () => many(8, () => mulIntro([3, 4]))),
-    L('m2l', 'Count by 3s and 4s', () => shuffle([...many(4, () => countBy(3, 36)), ...many(4, () => countBy(4, 48))])),
-  ] },
-  { id: 'g2-world', title: 'Money, Time, Measuring', levels: [
-    L('m2m', 'Counting money', () => many(8, moneyTotal)),
-    L('m2n', 'Time to 5 minutes', () => many(8, time5)),
-    L('m2o', 'Fractions', () => many(8, () => fractionName([2, 3, 4, 6, 8]))),
-    L('m2p', 'Measuring', () => shuffle([...many(4, measureIn), ...many(4, () => { const len = rnd(3, 18); return num('How many centimeters long is the bar?', len, { visual: { v: 'ruler', length: len, unit: 'cm' }, unit: 'cm' }); })])),
-    L('m2q', 'Graphs', () => many(6, graphRead)),
-    L('m2r', '2nd grade review', () => shuffle([place3(), add3('+'), add3('-'), twoDigitAdd(true), mulIntro([2, 5, 10]), moneyTotal(), time5(), round10(), fractionName([2, 3, 4, 6, 8]), graphRead()])),
-  ] },
-];
 
 /* ---------- 3rd grade ---------- */
 const mulFact = (tables: number[], max = 12): Item => { const a = one(tables), b = rnd(0, max); return num(`${a} times ${b}`, a * b, { visual: big(`${a} × ${b}`) }); };
@@ -277,42 +185,6 @@ const unitConv = (): Item => one([
   () => { const d = rnd(2, 9); return num(`How many cents are in ${d} dollars?`, d * 100, { unit: '¢' }); },
 ])();
 
-const G3_MATH: Unit[] = [
-  { id: 'g3-place', title: 'Place Value and Rounding', levels: [
-    L('m3a', 'Place value to 99,999', () => many(8, place4)),
-    L('m3b', 'Rounding', () => many(8, round100)),
-    L('m3c', 'Adding and subtracting big numbers', () => many(8, () => add3(one(['+', '-']), 4))),
-  ] },
-  { id: 'g3-mult', title: 'Multiplication Facts', levels: [
-    L('m3d', 'Times 0, 1, 2', () => many(12, () => mulFact([0, 1, 2]))),
-    L('m3e', 'Times 5 and 10', () => many(12, () => mulFact([5, 10]))),
-    L('m3f', 'Times 3 and 4', () => many(12, () => mulFact([3, 4]))),
-    L('m3g', 'Times 6 and 7', () => many(12, () => mulFact([6, 7]))),
-    L('m3h', 'Times 8 and 9', () => many(12, () => mulFact([8, 9]))),
-    L('m3i', 'Times 11 and 12', () => many(12, () => mulFact([11, 12]))),
-    L('m3j', 'All the times tables', () => many(15, () => mulFact([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]))),
-  ] },
-  { id: 'g3-div', title: 'Division Facts', levels: [
-    L('m3k', 'Divide by 2, 5, 10', () => many(12, () => divFact([2, 5, 10]))),
-    L('m3l', 'Divide by 3, 4, 6', () => many(12, () => divFact([3, 4, 6]))),
-    L('m3m', 'Divide by 7, 8, 9', () => many(12, () => divFact([7, 8, 9]))),
-    L('m3n', 'Multiply and divide stories', () => many(8, () => { if (Math.random() < 0.5) { const a = rnd(2, 9), b = rnd(2, 9); return num(mulStory(a, b), a * b); } const g = rnd(2, 9), q = rnd(2, 9); return num(divStory(g * q, g), q); })),
-  ] },
-  { id: 'g3-frac', title: 'Fractions', levels: [
-    L('m3o', 'Name the fraction', () => many(8, () => fractionName([2, 3, 4, 5, 6, 8]))),
-    L('m3p', 'Compare fractions', () => many(8, fracCompare)),
-    L('m3q', 'Equal fractions', () => many(8, equivFrac)),
-  ] },
-  { id: 'g3-world', title: 'Time, Money, Measurement', levels: [
-    L('m3r', 'Time to the minute', () => many(8, timeMin)),
-    L('m3s', 'Elapsed time', () => many(8, elapsed)),
-    L('m3t', 'Making change', () => many(8, change)),
-    L('m3u', 'Area and perimeter', () => many(8, areaPerim)),
-    L('m3v', 'Measurement units', () => many(8, unitConv)),
-    L('m3w', 'Roman numerals to 100', () => many(8, () => roman(100))),
-    L('m3x', '3rd grade review', () => shuffle([place4(), round100(), add3('+', 4), mulFact([3, 4, 6, 7, 8, 9]), mulFact([6, 7, 8, 9, 12]), divFact([3, 4, 6, 7, 8, 9]), fracCompare(), equivFrac(), elapsed(), change(), areaPerim(), roman(100)])),
-  ] },
-];
 
 /* ---------- 4th grade ---------- */
 const multiMul = (aD: number, bD: number): Item => { const a = rnd(10 ** (aD - 1), 10 ** aD - 1), b = rnd(Math.max(2, 10 ** (bD - 1)), 10 ** bD - 1); return num(`Solve: ${a} times ${b}`, a * b, { visual: { v: 'vertical', top: String(a), bottom: String(b), op: '×' } }); };
@@ -329,7 +201,7 @@ const mixed = (): Item => { const d = one([3, 4, 5, 6, 8]), w = rnd(1, 4), n = r
 ])(); };
 const decimals = (): Item => one([
   () => { const n = rnd(1, 99); return mc(`Which decimal means ${n} hundredths?`, (n / 100).toFixed(2), [(n / 10).toFixed(1), (n / 1000).toFixed(3), String(n)]); },
-  () => { const a = rnd(1, 99) / 10, b = rnd(1, 99) / 10; return mc(`Which is greater: ${a} or ${b}?`, String(Math.max(a, b)), [String(Math.min(a, b))]); },
+  () => { const a = rnd(1, 99) / 10; let b = rnd(1, 99) / 10; while (b === a) b = rnd(1, 99) / 10; return mc(`Which is greater: ${a} or ${b}?`, String(Math.max(a, b)), [String(Math.min(a, b))]); },
   () => { const t = rnd(1, 9); return mc(`What fraction is the same as 0.${t}?`, `${t}/10`, [`${t}/100`, `1/${t}`, `${t}/1`]); },
   () => { const a = rnd(10, 99) / 10, b = rnd(10, 99) / 10; return num(`${a} plus ${b}`, +(a + b).toFixed(1), { visual: big(`${a} + ${b}`) }); },
 ])();
@@ -346,36 +218,6 @@ const geometry4 = (): Item => one([
 ])();
 const avg = (): Item => { const k = rnd(3, 5), m = rnd(5, 30), vals = Array.from({ length: k - 1 }, () => m + rnd(-4, 4)); vals.push(m * k - vals.reduce((a, b) => a + b, 0)); return num(`What is the average of ${vals.join(', ')}?`, m); };
 
-const G4_MATH: Unit[] = [
-  { id: 'g4-big', title: 'Big Numbers', levels: [
-    L('m4a', 'Place value to millions', () => many(8, () => { const n = rnd(100000, 9999999), P = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands', 'millions'], k = rnd(0, String(n).length - 1); return num(`What digit is in the ${P[k]} place of ${n.toLocaleString('en-US')}?`, Math.floor(n / 10 ** k) % 10, { visual: big(n.toLocaleString('en-US')) }); })),
-    L('m4b', 'Adding and subtracting', () => many(8, () => add3(one(['+', '-']), 5))),
-    L('m4c', 'Fact speed check', () => many(16, () => one([() => mulFact([3, 4, 6, 7, 8, 9, 11, 12]), () => divFact([3, 4, 6, 7, 8, 9])])())),
-  ] },
-  { id: 'g4-mul', title: 'Multiplying and Dividing', levels: [
-    L('m4d', '2-digit times 1-digit', () => many(8, () => multiMul(2, 1))),
-    L('m4e', '3-digit times 1-digit', () => many(8, () => multiMul(3, 1))),
-    L('m4f', '2-digit times 2-digit', () => many(8, () => multiMul(2, 2))),
-    L('m4g', 'Long division', () => many(8, () => longDiv(1, false))),
-    L('m4h', 'Remainders', () => many(8, () => longDiv(1, true))),
-    L('m4i', 'Factors, multiples, primes', () => many(8, factors)),
-    L('m4j', 'Word problems', () => many(8, () => { const a = rnd(12, 48), b = rnd(3, 9); return Math.random() < 0.5 ? num(mulStory(a, b), a * b) : num(divStory(a * b, b), a); })),
-  ] },
-  { id: 'g4-frac', title: 'Fractions and Decimals', levels: [
-    L('m4k', 'Adding fractions', () => many(8, () => fracAddLike('+'))),
-    L('m4l', 'Subtracting fractions', () => many(8, () => fracAddLike('-'))),
-    L('m4m', 'Mixed numbers', () => many(8, mixed)),
-    L('m4n', 'Decimals', () => many(8, decimals)),
-  ] },
-  { id: 'g4-geo', title: 'Geometry and Measurement', levels: [
-    L('m4o', 'Angles, lines, shapes', () => many(8, geometry4)),
-    L('m4p', 'Area and perimeter', () => many(8, areaPerim)),
-    L('m4q', 'Measurement', () => many(8, unitConv)),
-    L('m4r', 'Averages', () => many(6, avg)),
-    L('m4s', 'Roman numerals to 1,000', () => many(8, () => roman(1000))),
-    L('m4t', '4th grade review', () => shuffle([multiMul(2, 2), multiMul(3, 1), longDiv(1, false), longDiv(1, true), factors(), fracAddLike('+'), mixed(), decimals(), geometry4(), areaPerim(), avg(), roman(1000)])),
-  ] },
-];
 
 /* ---------- 5th grade ---------- */
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
@@ -387,7 +229,7 @@ const fracUnlike = (op: '+' | '-'): Item => {
   if (top <= 0) return fracUnlike('+');
   return num(`${n1}/${d1} ${op === '+' ? 'plus' : 'minus'} ${n2}/${d2}. Using ${L2} as the common denominator, what is the top number?`, top, { visual: big(`${n1}/${d1} ${op} ${n2}/${d2} = ?/${L2}`) });
 };
-const fracMul = (): Item => { const a = rnd(1, 5), b = rnd(2, 6), c = rnd(1, 5), d = rnd(2, 6); return mc(`${a}/${b} times ${c}/${d} =`, `${a * c}/${b * d}`, [`${a + c}/${b + d}`, `${a * d}/${b * c}`, `${a * c}/${b + d}`], { visual: big(`${a}/${b} × ${c}/${d}`) }); };
+const fracMul = (): Item => { const b = rnd(2, 6), d = rnd(3, 7), a = rnd(1, b - 1), c = rnd(1, d - 1); return mc(`${a}/${b} times ${c}/${d} =`, `${a * c}/${b * d}`, [`${a + c}/${b + d}`, `${a * d}/${b * c}`, `${a * c}/${b + d}`], { visual: big(`${a}/${b} × ${c}/${d}`) }); };
 const simplify = (): Item => { const d = one([4, 6, 8, 9, 10, 12, 15, 16, 18, 20]), n = rnd(2, d - 1), g = gcd(n, d); if (g === 1) return simplify(); return mc(`Write ${n}/${d} in simplest form.`, `${n / g}/${d / g}`, [`${n}/${d}`, `${Math.max(1, n / g - 1)}/${d / g}`, `${n / g}/${d / g + 1}`], { visual: big(`${n}/${d}`) }); };
 const decOps = (): Item => one([
   () => { const a = rnd(11, 99) / 10, b = rnd(2, 9); return num(`${a} times ${b}`, +(a * b).toFixed(1), { visual: big(`${a} × ${b}`) }); },
@@ -413,33 +255,191 @@ const ratio = (): Item => { const a = rnd(2, 9), b = rnd(2, 9), k = rnd(2, 5); r
 const coord = (): Item => { const x = rnd(0, 9), y = rnd(0, 9); return mc(`Start at (0, 0). Go right ${x} and up ${y}. What point are you at?`, `(${x}, ${y})`, [`(${y}, ${x})`, `(${x + 1}, ${y})`, `(${x}, ${y + 1})`].filter(p => p !== `(${x}, ${y})`)); };
 const longDiv2 = (): Item => longDiv(2, Math.random() < 0.3);
 
-const G5_MATH: Unit[] = [
-  { id: 'g5-whole', title: 'Whole Numbers', levels: [
-    L('m5a', 'Multiplying big numbers', () => many(8, () => multiMul(3, 2))),
-    L('m5b', 'Dividing by 2-digit numbers', () => many(8, longDiv2)),
-    L('m5c', 'Order of operations', () => many(8, orderOps)),
-    L('m5d', 'Exponents', () => many(8, expo)),
-    L('m5e', 'GCF and LCM', () => many(8, gcfLcm)),
-  ] },
-  { id: 'g5-frac', title: 'Fractions', levels: [
-    L('m5f', 'Simplest form', () => many(8, simplify)),
-    L('m5g', 'Adding unlike fractions', () => many(8, () => fracUnlike('+'))),
-    L('m5h', 'Subtracting unlike fractions', () => many(8, () => fracUnlike('-'))),
-    L('m5i', 'Multiplying fractions', () => many(8, fracMul)),
-  ] },
-  { id: 'g5-dec', title: 'Decimals and Percents', levels: [
-    L('m5j', 'Decimal operations', () => many(8, decOps)),
-    L('m5k', 'Percents', () => many(8, percent)),
-    L('m5l', 'Ratios', () => many(8, ratio)),
-  ] },
-  { id: 'g5-geo', title: 'Geometry and Data', levels: [
-    L('m5m', 'Volume', () => many(8, volume)),
-    L('m5n', 'Coordinate grid', () => many(8, coord)),
-    L('m5o', 'Averages', () => many(8, avg)),
-    L('m5p', 'Angles and shapes', () => many(8, geometry4)),
-    L('m5q', '5th grade review', () => shuffle([multiMul(3, 2), longDiv2(), orderOps(), expo(), simplify(), fracUnlike('+'), fracMul(), decOps(), percent(), ratio(), volume(), coord()])),
-  ] },
+
+
+/* ---------- more generators for a full year ---------- */
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const dayWeek = (): Item => one([
+  () => { const i = rnd(0, 5); return mc(`What day comes after ${DAYS[i]}?`, DAYS[i + 1], pick(DAYS.filter((_, j) => j !== i + 1), 2)); },
+  () => { const i = rnd(1, 6); return mc(`What day comes before ${DAYS[i]}?`, DAYS[i - 1], pick(DAYS.filter((_, j) => j !== i - 1), 2)); },
+  () => mc('How many days are in a week?', '7', ['5', '10', '12']),
+  () => mc('What day do many families go to church?', 'Sunday', ['Tuesday', 'Thursday']),
+])();
+const monthQ = (): Item => one([
+  () => { const i = rnd(0, 10); return mc(`What month comes after ${MONTHS[i]}?`, MONTHS[i + 1], pick(MONTHS.filter((_, j) => j !== i + 1), 2)); },
+  () => mc('How many months are in a year?', '12', ['7', '10', '30']),
+  () => mc('In what month do we celebrate Christmas?', 'December', ['July', 'March']),
+  () => { const i = rnd(0, 11); return num(`${MONTHS[i]} is month number what?`, i + 1); },
+])();
+const longer = (): Item => { const a = rnd(2, 9); let b = rnd(2, 9); while (b === a) b = rnd(2, 9); const bigger = Math.random() < 0.5; return mc(`The red ribbon is ${a} blocks long. The blue ribbon is ${b} blocks long. Which is ${bigger ? 'longer' : 'shorter'}?`, (bigger ? a > b : a < b) ? 'red' : 'blue', [(bigger ? a > b : a < b) ? 'blue' : 'red'], { visual: { v: 'emoji', items: [...Array(a).fill('🟥'), '  ', ...Array(b).fill('🟦')], size: 34 } }); };
+const doubles = (d: Day): Item => { const a = rnd(1, d === 1 ? 5 : 10); return num(`Doubles! ${a} plus ${a}`, a * 2, { visual: big(`${a} + ${a}`) }); };
+const make10 = (): Item => { const a = rnd(0, 10); return num(`${a} and what number make 10?`, 10 - a, { visual: { v: 'tenframe', n: a } }); };
+const shape3d = (): Item => { const all = ['cube', 'sphere', 'cylinder', 'cone', 'pyramid']; const s = one(all); return mc('What solid shape is this?', s, pick(all.filter(x => x !== s), 2), { visual: { v: 'shape', shape: s } }); };
+const oneMoreLess = (max: number) => (): Item => { const n = rnd(1, max - 1), more = Math.random() < 0.5; return mcNum(`What is one ${more ? 'more' : 'less'} than ${n}?`, more ? n + 1 : n - 1, { visual: { v: 'count', e: one(EMOJI), n: Math.min(n, 20) } }, 1); };
+const tenMoreLess = (): Item => { const n = rnd(11, 89), more = Math.random() < 0.5; return num(`What is ten ${more ? 'more' : 'less'} than ${n}?`, more ? n + 10 : n - 10, { visual: big(String(n)) }); };
+const countBack = (max: number) => (): Item => { const s = rnd(4, max), seq = [s, s - 1, s - 2]; return mcNum(`Count back. ${seq.join(', ')}, what comes next?`, s - 3, { read: seq.join(', ') + ', ?' }, 1); };
+const sortHunt = (): Item => { const isOdd = Math.random() < 0.5; const want = (n: number) => (n % 2 === 1) === isOdd; const all = Array.from({ length: 20 }, (_, i) => i + 1); const nums = shuffle([...pick(all.filter(want), rnd(2, 3)), ...pick(all.filter(n => !want(n)), 3)]); return { k: 'hunt', say: `Tap every ${isOdd ? 'odd' : 'even'} number.`, label: isOdd ? 'Odd' : 'Even', cards: nums.map(n => ({ e: String(n), name: String(n), yes: (n % 2 === 1) === isOdd })) }; };
+const shapeHunt = (): Item => { const target = one(['circle', 'square', 'triangle', 'rectangle']); const map: Record<string, string> = { circle: '⚪', square: '🟧', triangle: '🔺', rectangle: '▬' }; const cards = shuffle([...Array(3).fill(target), ...pick(Object.keys(map).filter(k => k !== target), 3)]).map(n => ({ e: map[n], name: n, yes: n === target })); return { k: 'hunt', say: `Tap every ${target}.`, label: target, cards }; };
+const weigh = (): Item => { const pairs: [string, string, string][] = [['🐘', '🐭', 'elephant'], ['🚗', '🚲', 'car'], ['🎳', '🪶', 'bowling ball'], ['🍉', '🍇', 'watermelon'], ['🪨', '🍃', 'rock']]; const [a, b, heavy] = one(pairs); const swap = Math.random() < 0.5; return mc('Which one is heavier?', a, [b], { visual: { v: 'emoji', items: swap ? [b, a] : [a, b], size: 70 }, why: `The ${heavy} is heavier.` }); };
+const expanded = (digits: number) => (): Item => { const n = rnd(10 ** (digits - 1), 10 ** digits - 1); const parts = String(n).split('').map((c, i, arr) => Number(c) * 10 ** (arr.length - 1 - i)).filter(x => x > 0); return one([
+  () => num(`What number is ${parts.join(' + ')}?`, n, { visual: big(parts.join(' + ')) }),
+  () => mc(`Which is the expanded form of ${n.toLocaleString('en-US')}?`, parts.join(' + '), [parts.map(p => p / 10 || p).join(' + '), String(n).split('').join(' + '), parts.slice().reverse().map((p, i) => i === 0 ? p * 10 : p).join(' + ')]),
+])(); };
+const tally = (): Item => { const n = rnd(3, 17); const marks = '𝍸 '.repeat(Math.floor(n / 5)) + '|'.repeat(n % 5); return num('How many do these tally marks show?', n, { visual: { v: 'big', text: marks.trim() || '|' } }); };
+const estimate = (): Item => { const a = rnd(11, 89), b = rnd(11, 89), r = (x: number) => Math.round(x / 10) * 10; return mc(`Estimate by rounding to tens: ${a} + ${b} is about...`, String(r(a) + r(b)), [String(r(a) + r(b) + 10), String(r(a) + r(b) - 10), String(a + b + 20)]); };
+const perimShape = (): Item => { const sides = rnd(3, 6), len = rnd(2, 9), names = ['', '', '', 'triangle', 'square', 'pentagon', 'hexagon']; return num(`Each side of this ${names[sides]} is ${len} cm. What is the perimeter?`, sides * len, { visual: { v: 'shape', shape: names[sides] }, unit: 'cm' }); };
+const temp = (): Item => one([
+  () => mc('Water freezes at what temperature in Fahrenheit?', '32°F', ['0°F', '100°F', '212°F']),
+  () => mc('Water boils at what temperature in Fahrenheit?', '212°F', ['100°F', '32°F', '50°F']),
+  () => mc('Which temperature is best for swimming outside?', '90°F', ['20°F', '40°F', '0°F']),
+  () => { const a = rnd(20, 60), b = rnd(5, 25); return num(`It was ${a}°F in the morning. It got ${b} degrees warmer. What is the temperature now?`, a + b, { unit: '°F' }); },
+  () => mc('Water freezes at what temperature in Celsius?', '0°C', ['32°C', '100°C', '10°C']),
+])();
+const capacity = (): Item => one([
+  () => mc('Which holds more: a cup or a gallon?', 'gallon', ['cup']), () => mc('How many cups are in a pint?', '2', ['4', '8', '1']),
+  () => mc('How many pints are in a quart?', '2', ['4', '3', '8']), () => mc('How many quarts are in a gallon?', '4', ['2', '8', '10']),
+  () => mc('Which unit would you use to measure milk in a jug?', 'gallons', ['inches', 'pounds', 'miles']),
+  () => mc('How many ounces are in a pound?', '16', ['12', '10', '100']),
+])();
+const multTen = (d: Day): Item => { const a = rnd(2, 99), p = one(d === 1 ? [10] : [10, 100, 1000]); return num(`${a} times ${p.toLocaleString('en-US')}`, a * p, { visual: big(`${a} × ${p}`) }); };
+const linePlot = (): Item => { const vals = Array.from({ length: 4 }, () => rnd(1, 6)), labels = ['1 in', '2 in', '3 in', '4 in'], k = rnd(0, 3); return num(`The graph shows plant heights. How many plants were ${labels[k].replace(' in', ' inches')} tall?`, vals[k], { visual: { v: 'bars', labels, values: vals, title: 'Plant Heights' } }); };
+const probability = (): Item => one([
+  () => mc('A bag has 9 red marbles and 1 blue marble. Picking red is...', 'likely', ['unlikely', 'impossible', 'certain']),
+  () => mc('The sun rising tomorrow is...', 'certain', ['impossible', 'unlikely', 'likely']),
+  () => mc('Rolling a 7 on a regular six-sided die is...', 'impossible', ['likely', 'certain', 'unlikely']),
+  () => { const r = rnd(1, 5), b = rnd(1, 5); return mc(`A bag has ${r} red and ${b} blue marbles. What is the chance of picking red?`, `${r}/${r + b}`, [`${b}/${r + b}`, `${r}/${b}`, `1/${r + b}`]); },
+  () => mc('Flipping a coin, the chance of heads is...', '1/2', ['1/4', '1/3', '2/3']),
+])();
+const integers = (): Item => one([
+  () => { const t = rnd(-10, 5); return mc(`It is ${t}°F. Which is colder?`, `${t - rnd(1, 6)}°F`, [`${t + rnd(1, 6)}°F`]); },
+  () => { const a = rnd(-9, -1); return mc(`Which number is greater: ${a} or ${-a}?`, String(-a), [String(a)]); },
+  () => { const a = rnd(2, 9); return num(`You are at ${a} on the number line. You move ${a + 3} spaces left. Where are you?`, -3, { visual: { v: 'numberline', from: -5, to: 10, step: 1, mark: a } }); },
+])();
+const stats = (): Item => { const vals = Array.from({ length: 5 }, () => rnd(1, 15)).sort((a, b) => a - b); return one([
+  () => num(`What is the median of ${shuffle(vals).join(', ')}?`, vals[2], { why: 'Put them in order; the median is the middle number.' }),
+  () => num(`What is the range of ${shuffle(vals).join(', ')}?`, vals[4] - vals[0], { why: 'Range is the biggest minus the smallest.' }),
+  () => { const m = rnd(2, 9); const set = shuffle([m, m, ...pick([1, 3, 5, 7, 10, 11, 12, 13].filter(x => x !== m), 3)]); return num(`What is the mode of ${set.join(', ')}?`, m, { why: 'The mode is the number that shows up most.' }); },
+])(); };
+const divisibility = (): Item => { const by = one([2, 3, 5, 9, 10]), yes = Math.random() < 0.5; let n = rnd(20, 400); n = yes ? n - (n % by) : n % by === 0 ? n + 1 : n; return mc(`Is ${n} divisible by ${by}?`, n % by === 0 ? 'Yes' : 'No', [n % by === 0 ? 'No' : 'Yes']); };
+const primeFact = (): Item => { const sets = [[2, 2, 3], [2, 3, 3], [2, 2, 5], [2, 3, 5], [3, 3, 5], [2, 2, 2, 3], [2, 5, 5], [2, 2, 7]]; const f = one(sets), n = f.reduce((a, b) => a * b, 1); return mc(`What is the prime factorization of ${n}?`, f.join(' × '), [[...f.slice(1), f[0] + 1].join(' × '), [n / f[0], f[0]].join(' × '), [1, n].join(' × ')]); };
+const angleMeasure = (): Item => one([
+  () => { const a = rnd(2, 17) * 10; return num(`Two angles make a straight line (180°). One is ${a}°. What is the other?`, 180 - a, { unit: '°' }); },
+  () => { const a = rnd(20, 70), b = rnd(20, 70); return num(`A triangle has angles of ${a}° and ${b}°. What is the third angle?`, 180 - a - b, { unit: '°' }); },
+  () => { const a = rnd(1, 8) * 10; return num(`Two angles make a right angle (90°). One is ${a}°. What is the other?`, 90 - a, { unit: '°' }); },
+])();
+const areaTri = (): Item => { const b = rnd(2, 12) * 2, h = rnd(2, 10); return num(`A triangle has a base of ${b} inches and a height of ${h} inches. What is its area?`, (b * h) / 2, { unit: 'square inches', why: 'Area of a triangle is half of base times height.' }); };
+const circleParts = (): Item => one([
+  () => { const r = rnd(2, 12); return num(`A circle has a radius of ${r} cm. What is its diameter?`, 2 * r, { unit: 'cm' }); },
+  () => mc('The distance around a circle is called the...', 'circumference', ['radius', 'diameter', 'area']),
+  () => mc('A line from the center of a circle to its edge is the...', 'radius', ['diameter', 'chord', 'perimeter']),
+])();
+const metric = (): Item => one([
+  () => { const m = rnd(2, 9); return num(`How many centimeters are in ${m} meters?`, m * 100, { unit: 'cm' }); },
+  () => { const k = rnd(2, 9); return num(`How many meters are in ${k} kilometers?`, k * 1000, { unit: 'm' }); },
+  () => { const l = rnd(2, 9); return num(`How many milliliters are in ${l} liters?`, l * 1000, { unit: 'mL' }); },
+  () => { const g = rnd(2, 9); return num(`How many grams are in ${g} kilograms?`, g * 1000, { unit: 'g' }); },
+])();
+const decPow10 = (): Item => { const a = rnd(11, 999) / 100, p = one([10, 100, 1000]); return num(`${a} times ${p}`, +(a * p).toFixed(2), { visual: big(`${a} × ${p}`) }); };
+const fracOfNum = (): Item => { const d = one([2, 3, 4, 5, 6, 8]), n = rnd(1, d - 1), k = rnd(2, 9); return num(`What is ${n}/${d} of ${d * k}?`, n * k, { visual: big(`${n}/${d} × ${d * k}`) }); };
+const mixedAdd = (): Item => { const d = one([5, 6, 8, 10]), a = rnd(1, 4), b = rnd(1, 4), n1 = rnd(1, d - 2), n2 = rnd(1, d - 1 - n1); const ans = `${a + b} ${n1 + n2}/${d}`; return mc(`${a} ${n1}/${d} + ${b} ${n2}/${d} =`, ans, [`${a + b} ${n1 + n2}/${d * 2}`, `${a + b + 1} ${n1 + n2}/${d}`, `${a * b} ${n1 * n2}/${d}`], { visual: big(`${a} ${n1}/${d} + ${b} ${n2}/${d}`) }); };
+const algebra = (d: Day): Item => one([
+  () => { const x = rnd(1, 12), a = rnd(1, 20); return num(`Solve for n: n + ${a} = ${x + a}`, x, { visual: big(`n + ${a} = ${x + a}`) }); },
+  () => { const x = rnd(2, 12), a = rnd(2, 9); return num(`Solve for n: ${a} × n = ${a * x}`, x, { visual: big(`${a}n = ${a * x}`) }); },
+  () => { const x = rnd(2, 9), a = rnd(2, 5), b = rnd(1, 10); return d === 1 ? num(`What is 3 + n when n = ${x}?`, 3 + x) : num(`What is ${a}n + ${b} when n = ${x}?`, a * x + b, { visual: big(`${a}n + ${b}`) }); },
+])();
+const twoStep = (): Item => { const a = rnd(3, 9), b = rnd(3, 12), c = rnd(5, 40); return num(`${nm()} buys ${a} packs of stickers with ${b} in each pack, then gives away ${Math.min(c, a * b - 1)}. How many stickers are left?`, a * b - Math.min(c, a * b - 1)); };
+const wordAddSub = (max: number) => (): Item => (Math.random() < 0.5 ? (() => { const a = rnd(1, max - 1), b = rnd(1, max - a); return num(addStory(a, b), a + b); })() : (() => { const a = rnd(2, max), b = rnd(1, a - 1); return num(subStory(a, b), a - b); })());
+const wordMulDiv = (): Item => (Math.random() < 0.5 ? (() => { const a = rnd(2, 9), b = rnd(2, 9); return num(mulStory(a, b), a * b); })() : (() => { const g = rnd(2, 9), q = rnd(2, 9); return num(divStory(g * q, g), q); })());
+const thousandPlace = (): Item => { const n = rnd(1000, 9999); return one([() => num('What number is this?', n, { visual: big(`${Math.floor(n / 1000)} thousands, ${Math.floor(n / 100) % 10} hundreds, ${Math.floor(n / 10) % 10} tens, ${n % 10} ones`) }), () => place4()])(); };
+const fiveMin = time5;
+
+/* ---------- the year, week by week ---------- */
+const W = genWeek;
+const K_WEEKS: Week[] = [
+  W('Counting to 5', () => countIt(5)), W('Counting to 10', () => countIt(10)), W('Ten frames', () => tenFrame(10), () => countIt(10)),
+  W('One more, one less', oneMoreLess(10), () => countIt(10)), W('Before and after', () => nextNum(10), () => before(10)), W('Bigger and smaller', () => whichMore(10), longer),
+  W('Circles, squares, triangles', shape2d, shapeHunt), W('Patterns', pattern), W('First, second, third', ordinal),
+  W('Counting to 20', () => countIt(20)), W('Numbers 11 to 20', () => nextNum(20), () => before(20), oneMoreLess(20)), W('Comparing to 20', () => whichMore(20), () => compareSign(20)),
+  W('Days of the week', dayWeek), W('Adding to 5', () => addPics(5)), W('Taking away from 5', () => subPics(5)),
+  W('Making 10', make10, () => tenFrame(10)), W('Adding to 10', () => addPics(10)), W('Taking away from 10', () => subPics(10)),
+  W('Adding and taking away', () => addPics(10), () => subPics(10)), W('Story problems', wordAddSub(10)), W('Doubles', d => doubles(d)),
+  W('Penny, nickel, dime', () => coinName(['p', 'n', 'd'])), W('Counting coins', () => coinCount(['p', 'n'], rnd(2, 4))), W('Time to the hour', hour),
+  W('Months of the year', monthQ), W('Heavier and lighter', weigh, longer), W('Solid shapes', shape3d),
+  W('Halves', half), W('Count by 10s', () => countBy(10, 100)), W('Count by 5s', () => countBy(5, 50)),
+  W('Count by 2s', () => countBy(2, 20), sortHunt), W('Counting back', countBack(20)), W('Numbers to 100', () => nextNum(100), () => countBy(10, 100)),
+  W('Greater than, less than', () => compareSign(20)), W('Tally marks', tally, () => countIt(15)), W('Kindergarten review', () => countIt(20), () => addPics(10), () => subPics(10), shape2d, hour, () => coinName(['p', 'n', 'd'])),
+];
+const G1_WEEKS: Week[] = [
+  W('Numbers to 100', () => nextNum(100), oneMoreLess(100), () => countBy(10, 100)), W('Adding to 6', () => fact('+', 6), () => addPics(6)), W('Subtracting from 6', () => fact('-', 6), () => subPics(6)),
+  W('Adding to 10', () => fact('+', 10)), W('Subtracting from 10', () => fact('-', 10)), W('Fact families to 10', () => fact(one(['+', '-']), 10), () => missingAddend(10)),
+  W('Story problems to 10', wordAddSub(10)), W('Odd and even', () => oddEven(30), sortHunt), W('Doubles and doubles plus one', d => doubles(d), () => fact('+', 12)),
+  W('Tens and ones', () => placeTens(99)), W('Which place?', () => tensDigit(99), () => placeTens(99)), W('Ten more, ten less', tenMoreLess),
+  W('Compare to 100', () => compareSign(100)), W('Number words', numberWord), W('Adding to 14', () => fact('+', 14)),
+  W('Subtracting from 14', () => fact('-', 14)), W('Adding to 18', () => fact('+', 18)), W('Subtracting from 18', () => fact('-', 18)),
+  W('Missing numbers', () => missingAddend(18)), W('Story problems to 18', wordAddSub(18)), W('Count by 2s, 5s, 10s', () => countBy(2, 40), () => countBy(5, 60), () => countBy(10, 100)),
+  W('Adding two-digit numbers', () => twoDigitAdd(false)), W('Subtracting two-digit numbers', () => twoDigitAdd(false, '-')), W('Coins', () => coinName(['p', 'n', 'd', 'q'])),
+  W('Counting money', () => coinCount(['p', 'n', 'd'], rnd(2, 5))), W('Time to the hour and half hour', halfHour), W('Calendar', dayWeek, monthQ),
+  W('Inches', measureIn, longer), W('Fractions: halves and fourths', () => fractionName([2, 4])), W('Fractions: thirds', () => fractionName([2, 3, 4])),
+  W('Graphs', graphRead, tally), W('Shapes', shape2d, shape3d), W('Ordinal numbers', ordinal),
+  W('Patterns and skip counting', pattern, () => countBy(5, 100)), W('Fact speed', () => fact(one(['+', '-']), 18)), W('1st grade review', () => fact('+', 18), () => fact('-', 18), () => placeTens(99), () => twoDigitAdd(false), halfHour, () => coinCount(['p', 'n', 'd', 'q'], 3)),
+];
+const G2_WEEKS: Week[] = [
+  W('Fact review: adding', () => fact('+', 18)), W('Fact review: subtracting', () => fact('-', 18)), W('Fact families', () => fact(one(['+', '-']), 18), () => missingAddend(18)),
+  W('Odd and even', () => oddEven(100), sortHunt), W('Hundreds, tens, ones', place3), W('Expanded form', expanded(3), place3),
+  W('Compare to 1,000', () => compareSign(999)), W('Ten more, ten less', tenMoreLess, () => countBy(10, 1000)), W('Story problems', wordAddSub(20)),
+  W('Adding with regrouping', () => twoDigitAdd(true)), W('More regrouping in adding', () => twoDigitAdd(one([true, false]))), W('Subtracting with regrouping', () => twoDigitAdd(true, '-')),
+  W('More regrouping in subtracting', () => twoDigitAdd(one([true, false]), '-')), W('Adding three numbers', () => { const a = rnd(1, 9), b = rnd(1, 9), c = rnd(1, 9); return num(`${a} + ${b} + ${c}`, a + b + c, { visual: big(`${a} + ${b} + ${c}`) }); }), W('Rounding to tens', round10, estimate),
+  W('Three-digit adding', () => add3('+')), W('Three-digit subtracting', () => add3('-')), W('Two-step story problems', wordAddSub(50), () => { const a = rnd(10, 40), b = rnd(5, 20), c = rnd(1, 10); return num(`${nm()} had ${a} cards, got ${b} more, then gave away ${c}. How many now?`, a + b - c); }),
+  W('Counting money', moneyTotal), W('Money story problems', change, moneyTotal), W('Time to 5 minutes', fiveMin),
+  W('A.M. and P.M.', fiveMin, () => mc('Breakfast is usually eaten in the...', 'A.M.', ['P.M.'])), W('Inches and feet', measureIn, unitConv), W('Centimeters', () => { const len = rnd(3, 18); return num('How many centimeters long is the bar?', len, { visual: { v: 'ruler', length: len, unit: 'cm' }, unit: 'cm' }); }),
+  W('Groups of 2, 5, 10', () => mulIntro([2, 5, 10])), W('Groups of 3 and 4', () => mulIntro([3, 4])), W('Arrays', () => mulIntro([2, 3, 4, 5])),
+  W('Sharing equally', () => { const g = rnd(2, 5), q = rnd(2, 6); return num(divStory(g * q, g), q, { visual: { v: 'array', rows: g, cols: q } }); }), W('Fractions', () => fractionName([2, 3, 4, 6, 8])), W('Graphs', graphRead, tally),
+  W('Shapes and sides', shape2d, perimShape), W('Liquid measure', capacity), W('Temperature', temp),
+  W('Patterns and counting by 3s and 4s', () => countBy(3, 36), () => countBy(4, 48)), W('Fact speed', () => fact(one(['+', '-']), 18), () => mulIntro([2, 5, 10])), W('2nd grade review', place3, () => add3('+'), () => add3('-'), moneyTotal, fiveMin, () => fractionName([2, 3, 4, 6, 8])),
+];
+const G3_WEEKS: Week[] = [
+  W('Place value to thousands', thousandPlace), W('Place value to 99,999', place4, expanded(5)), W('Rounding', round100, estimate),
+  W('Adding big numbers', () => add3('+', 4)), W('Subtracting big numbers', () => add3('-', 4)), W('Adding and subtracting stories', wordAddSub(500), twoStep),
+  W('What multiplication means', () => mulIntro([2, 3, 4, 5])), W('Times 0, 1, 2', () => mulFact([0, 1, 2])), W('Times 5 and 10', () => mulFact([5, 10])),
+  W('Times 3', () => mulFact([3])), W('Times 4', () => mulFact([4])), W('Times 6', () => mulFact([6])),
+  W('Times 7', () => mulFact([7])), W('Times 8', () => mulFact([8])), W('Times 9', () => mulFact([9])),
+  W('Times 11 and 12', () => mulFact([11, 12])), W('All the times tables', () => mulFact([2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12])), W('What division means', () => divFact([2, 5, 10])),
+  W('Divide by 2, 3, 4', () => divFact([2, 3, 4])), W('Divide by 6, 7', () => divFact([6, 7])), W('Divide by 8, 9', () => divFact([8, 9])),
+  W('Multiply and divide stories', wordMulDiv), W('Fractions', () => fractionName([2, 3, 4, 5, 6, 8])), W('Comparing fractions', fracCompare),
+  W('Equal fractions', equivFrac), W('Time to the minute', timeMin), W('Elapsed time', elapsed),
+  W('Making change', change, moneyTotal), W('Area', areaPerim), W('Perimeter', perimShape, areaPerim),
+  W('Measurement units', unitConv), W('Liquid and weight', capacity), W('Graphs and line plots', graphRead, linePlot),
+  W('Roman numerals', () => roman(100)), W('Two-step problems', twoStep, wordMulDiv), W('3rd grade review', place4, () => mulFact([3, 4, 6, 7, 8, 9]), () => divFact([3, 4, 6, 7, 8, 9]), fracCompare, elapsed, areaPerim),
+];
+const G4_WEEKS: Week[] = [
+  W('Place value to millions', () => { const n = rnd(100000, 9999999), P = ['ones', 'tens', 'hundreds', 'thousands', 'ten thousands', 'hundred thousands', 'millions'], k = rnd(0, String(n).length - 1); return num(`What digit is in the ${P[k]} place of ${n.toLocaleString('en-US')}?`, Math.floor(n / 10 ** k) % 10, { visual: big(n.toLocaleString('en-US')) }); }), W('Rounding big numbers', round100), W('Adding and subtracting', () => add3(one(['+', '-']), 5)),
+  W('Fact speed', () => mulFact([3, 4, 6, 7, 8, 9, 11, 12]), () => divFact([3, 4, 6, 7, 8, 9])), W('Multiplying by 10, 100, 1,000', d => multTen(d)), W('2-digit times 1-digit', () => multiMul(2, 1)),
+  W('3-digit times 1-digit', () => multiMul(3, 1)), W('4-digit times 1-digit', () => multiMul(4, 1)), W('2-digit times 2-digit', () => multiMul(2, 2)),
+  W('Multiplication stories', () => { const a = rnd(12, 48), b = rnd(3, 9); return num(mulStory(a, b), a * b); }, twoStep), W('Long division', () => longDiv(1, false)), W('Remainders', () => longDiv(1, true)),
+  W('Division stories', () => { const a = rnd(12, 48), b = rnd(3, 9); return num(divStory(a * b, b), a); }), W('Factors and multiples', factors), W('Prime and composite', factors, divisibility),
+  W('Order of operations', orderOps), W('Equivalent fractions', equivFrac, simplify), W('Comparing fractions', fracCompare),
+  W('Adding fractions', () => fracAddLike('+')), W('Subtracting fractions', () => fracAddLike('-')), W('Mixed numbers', mixed),
+  W('Fraction of a number', fracOfNum), W('Tenths and hundredths', decimals), W('Comparing decimals', decimals),
+  W('Adding decimals', decOps, decimals), W('Money and decimals', change, decimals), W('Angles', geometry4, angleMeasure),
+  W('Lines and shapes', geometry4), W('Area and perimeter', areaPerim, perimShape), W('Measurement', unitConv, capacity),
+  W('Metric measurement', metric), W('Averages', avg), W('Graphs and line plots', linePlot, graphRead),
+  W('Roman numerals to 1,000', () => roman(1000)), W('Problem solving', twoStep, wordMulDiv), W('4th grade review', () => multiMul(2, 2), () => longDiv(1, true), fracAddLike.bind(null, '+'), decimals, geometry4, avg),
+];
+const G5_WEEKS: Week[] = [
+  W('Place value and powers of 10', d => multTen(d), expanded(6)), W('Multiplying big numbers', () => multiMul(3, 2)), W('Dividing by 1-digit numbers', () => longDiv(1, one([true, false]))),
+  W('Dividing by 2-digit numbers', longDiv2), W('Order of operations', orderOps), W('Exponents', expo),
+  W('Divisibility rules', divisibility), W('Prime factorization', primeFact, factors), W('GCF and LCM', gcfLcm),
+  W('Simplest form', simplify), W('Equivalent fractions', equivFrac, simplify), W('Adding unlike fractions', () => fracUnlike('+')),
+  W('Subtracting unlike fractions', () => fracUnlike('-')), W('Mixed numbers', mixed, mixedAdd), W('Multiplying fractions', fracMul, fracOfNum),
+  W('Fraction story problems', fracOfNum, () => fracUnlike('+')), W('Decimal place value', decimals, () => { const n = rnd(1, 999) / 1000; return mc(`Which is ${n} in words?`, `${Math.round(n * 1000)} thousandths`, [`${Math.round(n * 1000)} hundredths`, `${Math.round(n * 1000)} tenths`, `${Math.round(n * 1000)} ones`]); }), W('Decimal operations', decOps),
+  W('Multiplying decimals by 10, 100, 1,000', decPow10), W('Rounding decimals', decOps), W('Percents', percent),
+  W('Ratios', ratio), W('Metric conversions', metric), W('Customary conversions', unitConv, capacity),
+  W('Expressions and equations', d => algebra(d)), W('Integers', integers), W('Coordinate grid', coord),
+  W('Angles and triangles', angleMeasure, geometry4), W('Area of triangles', areaTri, areaPerim), W('Circles', circleParts),
+  W('Volume', volume), W('Mean, median, mode, range', stats, avg), W('Probability', probability),
+  W('Multi-step problems', twoStep, () => { const p = one([10, 20, 25, 50]), c = rnd(2, 20) * 4; return num(`A shirt costs $${c}. It is ${p}% off. How many dollars do you save?`, (c * p) / 100); }), W('Fact and skill speed', () => mulFact([6, 7, 8, 9, 12]), orderOps, simplify), W('5th grade review', () => multiMul(3, 2), longDiv2, () => fracUnlike('+'), fracMul, percent, volume),
 ];
 
-export const MATH: Record<Grade, Unit[]> = { 0: K_MATH, 1: G1_MATH, 2: G2_MATH, 3: G3_MATH, 4: G4_MATH, 5: G5_MATH };
-export const mathCourse = (g: Grade): Course => ({ id: `math-${g}`, subject: 'math', grade: g, title: 'Math', units: MATH[g] });
+export const MATH_WEEKS: Record<Grade, Week[]> = { 0: K_WEEKS, 1: G1_WEEKS, 2: G2_WEEKS, 3: G3_WEEKS, 4: G4_WEEKS, 5: G5_WEEKS };
+export const mathCourse = (g: Grade): Course => yearCourse('math', g, 'Math', `m${g}`, MATH_WEEKS[g]);

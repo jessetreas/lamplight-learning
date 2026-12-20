@@ -52,7 +52,7 @@ export type Item =
   /** Read a passage, then answer the questions after it (they carry passage: id). */
   | { k: 'passage'; id: string; title: string; text: string; say?: boolean; ref?: string };
 
-export type Level = { id: string; title: string; make: () => Item[] };
+export type Level = { id: string; title: string; make: () => Item[]; week?: number; day?: number };
 export type Unit = { id: string; title: string; levels: Level[] };
 export type Course = { id: string; subject: SubjectId; grade: Grade; title: string; units: Unit[] };
 
