@@ -4,27 +4,12 @@ import * as Haptics from 'expo-haptics';
 import { C, F } from './theme';
 import BubbleText from './BubbleText';
 import { Castle, Gem, Star } from './Icons';
-import { useProgress } from '../store';
 
 /** Design is laid out for a 1180x820 iPad (landscape); this scales it to the real screen. */
 export function useScale() {
   const { width, height } = useWindowDimensions();
   return Math.min(width / 1180, height / 820);
 }
-
-export const BG = {
-  home: require('../../assets/bg/home.jpg'),
-  read: require('../../assets/bg/reading.jpg'),
-  phonics: require('../../assets/bg/reading.jpg'),
-  math: require('../../assets/bg/math.jpg'),
-  draw: require('../../assets/bg/draw.jpg'),
-  treasure: require('../../assets/bg/treasure.jpg'),
-  write: require('../../assets/bg/draw.jpg'),
-  spell: require('../../assets/bg/reading.jpg'),
-  puzzle: require('../../assets/bg/math.jpg'),
-  hunt: require('../../assets/bg/home.jpg'),
-  bible: require('../../assets/bg/bible.jpg'),
-};
 
 export function Btn3D({ onPress, color, shade, w, h, radius, children, disabled, round, onLongPress, style, hitSlop }: {
   onPress?: () => void; onLongPress?: () => void; color: string; shade: string; w: number; h: number; radius?: number;
@@ -62,45 +47,6 @@ export function Card({ style, children }: { style?: ViewStyle; children: React.R
 export function Pill({ children }: { children: React.ReactNode }) {
   const s = useScale();
   return <View style={[styles.pill, { borderWidth: 5 * s, paddingVertical: 6 * s, paddingLeft: 10 * s, paddingRight: 18 * s, gap: 8 * s }]}>{children}</View>;
-}
-
-export function Counters() {
-  const p = useProgress(); const s = useScale();
-  return (
-    <View style={{ flexDirection: 'row', gap: 12 * s }}>
-      <Pill><Star size={40 * s} /><Text style={[styles.pillText, { fontSize: 30 * s }]}>{p.totalStars}</Text></Pill>
-      <Pill><Gem size={40 * s} /><Text style={[styles.pillText, { fontSize: 30 * s }]}>{p.jewels}</Text></Pill>
-    </View>
-  );
-}
-
-export function Screen({ bg, title, onHome, children, titleSize = 54, onSkip }: { bg: any; title?: string; onHome?: () => void; children: React.ReactNode; titleSize?: number; onSkip?: () => void }) {
-  const s = useScale();
-  const dev = useProgress().dev;
-  return (
-    <View style={{ flex: 1, overflow: 'hidden' }}>
-      <Image source={bg} style={[StyleSheet.absoluteFill, { width: '100%', height: '100%' }]} resizeMode="cover" />
-      <View style={{ flex: 1, paddingHorizontal: 22 * s, paddingTop: 18 * s }}>
-        {title !== undefined && (
-          <View style={{ flexDirection: 'row', alignItems: 'center', height: 90 * s, zIndex: 20, elevation: 20 }}>
-            {/* iPadOS keeps the top-left corner for its own window buttons, so home lives top-right */}
-            <View style={{ width: 330 * s }} pointerEvents="none" />
-            <View style={{ flex: 1, alignItems: 'center' }} pointerEvents="none"><BubbleText text={title} size={Math.min(titleSize, 50) * s} /></View>
-            <View style={{ width: 330 * s, flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 12 * s }}>
-              <View pointerEvents="none"><Counters /></View>
-              {onHome && <Btn3D hitSlop={16} onPress={onHome} color={C.pink} shade={C.pinkDeep} w={84 * s} h={76 * s} radius={26 * s}><Castle size={44 * s} /></Btn3D>}
-            </View>
-          </View>
-        )}
-        <View style={{ flex: 1 }}>{children}</View>
-      </View>
-      {dev && onSkip && (
-        <Pressable onPress={onSkip} hitSlop={10} style={{ position: 'absolute', left: 22 * s, top: 112 * s, backgroundColor: 'rgba(40,20,60,0.75)', borderRadius: 14 * s, paddingVertical: 6 * s, paddingHorizontal: 14 * s }}>
-          <Text style={{ color: '#fff', fontSize: 18 * s, fontWeight: '700' }}>DEV skip ›</Text>
-        </Pressable>
-      )}
-    </View>
-  );
 }
 
 export function ProgressBar({ value }: { value: number }) {

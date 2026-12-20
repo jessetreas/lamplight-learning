@@ -1,0 +1,405 @@
+// Plays one level: a list of items, one at a time, with a progress bar, a shake for a miss,
+// a cheer for a right answer, and stars at the end. A level is only passed (and the next one
+// opened) with 2 or 3 stars, so the child has to really know it before moving on.
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { F } from '../ui/theme';
+import { Btn3D, Burst, Pop, ProgressBar, useScale, useShake } from '../ui/Kit';
+import { Arrow, Speaker, Star } from '../ui/Icons';
+import { Frame } from '../ui/Frame';
+import { useWorld } from '../ui/worldArt';
+import { VisualView } from './Visual';
+import StoryPlay from '../screens/StoryPlay';
+import { MicRow } from '../screens/common';
+import type { Item, Level } from '../core/types';
+import { activeChild, clearReview, finishLevel, PASS, recordMiss, reviewFor, starsFor } from '../core/profile';
+import { say, sayAll, stopVoice } from '../core/voice';
+
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
+export const PRAISE = ['Great job!', "That's right!", 'You got it!', 'Wonderful!', 'Way to go!', 'Excellent!', 'Super!', 'Nice work!'];
+export const TRY = ['Not quite. Try again!', 'Almost. Try once more!', 'Hmm, look again.'];
+const keyOf = (it: Item) => JSON.stringify(it).slice(0, 160);
+/** The name as the voice says it on its own. */
+export const nameLine = (name: string) => name.trim() + '!';
+
+export default function Runner({ courseId, level, title, onBack, onHome }: {
+  courseId: string; level: Level; title: string; onBack: () => void; onHome: () => void;
+}) {
+  const s = useScale();
+  const { p } = useWorld();
+  const [round, setRound] = useState(0);
+  const items = useMemo<Item[]>(() => {
+    const made = level.make();
+    // a couple of things missed on an earlier day come back first (not inside reading passages)
+    const back = made.some(i => i.k === 'passage') ? [] : reviewFor(courseId).map(r => r.item as Item);
+    return [...back, ...made];
+  }, [round]);
+  const [pos, setPos] = useState(0);
+  const [mistakes, setMistakes] = useState(0);
+  const [miss, setMiss] = useState(0);
+  const [got, setGot] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [cheer, setCheer] = useState(0);
+  const [fire, setFire] = useState(0);
+  const [done, setDone] = useState<null | { stars: number; passed: boolean }>(null);
+  const [passage, setPassage] = useState<Extract<Item, { k: 'passage' }> | null>(null);
+  const [lookBack, setLookBack] = useState(false);
+  const { shake, style: shakeStyle } = useShake();
+  const posRef = useRef(0); posRef.current = pos;
+  const it = items[pos];
+
+  useEffect(() => { setPos(0); setMistakes(0); setDone(null); setPassage(null); return () => stopVoice(); }, [round]);
+  useEffect(() => {
+    setMiss(0); setGot(false); setBusy(false);
+    if (it?.k === 'passage') setPassage(it);
+  }, [pos, round]);
+
+  const scored = (i: Item) => i.k !== 'passage';
+  const total = items.filter(scored).length;
+
+  const next = () => {
+    stopVoice();
+    if (pos + 1 >= items.length) {
+      const stars = starsFor(mistakes, total);
+      const r = finishLevel(level.id, stars);
+      setDone({ stars, passed: r.passed });
+      return;
+    }
+    setPos(pos + 1);
+  };
+
+  const right = async (after: string[] = []) => {
+    if (got) return;
+    setGot(true); setBusy(true); setCheer(c => c + 1); setFire(f => f + 1);
+    if (miss === 0) clearReview(courseId, keyOf(it));
+    const here = pos;
+    await sayAll([PRAISE[(pos + round) % PRAISE.length], ...after]);
+    if (posRef.current === here) { await wait(350); if (posRef.current === here) next(); }
+  };
+  const wrong = async (after: string[] = []) => {
+    shake(); setMiss(m => m + 1); setMistakes(m => m + 1);
+    if (it.k !== 'passage' && it.k !== 'story') recordMiss(courseId, keyOf(it), it);
+    await sayAll([TRY[miss % TRY.length], ...after]);
+  };
+
+  if (done) return <Frame title={title} onHome={onHome} cheer={done.passed ? 1 : 0}><LevelDone {...done} onAgain={() => setRound(r => r + 1)} onBack={onBack} /></Frame>;
+  if (!it) return <Frame title={title} onHome={onHome}><View /></Frame>;
+
+  const common = { it, onRight: right, onWrong: wrong, miss, got, busy };
+  let body: React.ReactNode = null;
+  if (it.k === 'choice') body = <ChoiceItem {...common} it={it} onLook={it.passage && passage ? () => setLookBack(true) : undefined} />;
+  else if (it.k === 'number') body = <NumberItem {...common} it={it} />;
+  else if (it.k === 'tiles') body = <TilesItem {...common} it={it} />;
+  else if (it.k === 'hunt') body = <HuntItem {...common} it={it} />;
+  else if (it.k === 'speak') body = <SpeakItem {...common} it={it} next={next} />;
+  else if (it.k === 'passage') body = <PassageItem it={it} onNext={next} />;
+  else if (it.k === 'story') body = (
+    <View style={{ flex: 1, paddingLeft: 210 * s, paddingTop: 14 * s, paddingBottom: 8 * s }}>
+      <StoryPlay key={pos + '-' + round} story={toStory(it)} onMiss={() => { shake(); setMistakes(m => m + 1); }} onDone={() => right([])} />
+    </View>
+  );
+
+  return (
+    <Frame title={title} onHome={onHome} onSkip={() => { stopVoice(); next(); }} cheer={cheer}>
+      <ProgressBar value={pos / items.length} />
+      <Animated.View style={[{ flex: 1 }, shakeStyle]}>{body}</Animated.View>
+      {miss >= 2 && !got && it.k !== 'story' && it.k !== 'passage' && (
+        <View style={{ position: 'absolute', right: 6 * s, bottom: 10 * s }}>
+          <Btn3D onPress={next} color="#fff" shade={p.soft} w={96 * s} h={90 * s} round><Arrow size={46 * s} color={p.deep} /></Btn3D>
+        </View>
+      )}
+      <Burst fire={fire} />
+      <Modal visible={lookBack} transparent animationType="fade" onRequestClose={() => setLookBack(false)}>
+        <Pressable onPress={() => setLookBack(false)} style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}>
+          {passage && <PassageCard it={passage} maxH={640 * s} />}
+          <Text style={{ fontFamily: F.round, color: '#fff', fontSize: 22 * s, marginTop: 12 * s }}>Tap anywhere to go back to the question</Text>
+        </Pressable>
+      </Modal>
+    </Frame>
+  );
+}
+
+function toStory(it: Extract<Item, { k: 'story' }>) {
+  return {
+    name: it.title, intro: `Listen to the story of ${it.title}.`,
+    steps: it.steps.map(st => ({ e: st.e, cap: st.cap, voice: st.cap, tell: st.tell, tellVoice: st.tell })),
+    qs: [], blank: { step: 0, word: '', gapVoice: '' },
+  } as any;
+}
+
+type P<T> = { it: T; onRight: (after?: string[]) => void; onWrong: (after?: string[]) => void; miss: number; got: boolean; busy: boolean };
+
+/* ---------- the question card ---------- */
+function Prompt({ text, visual, sayIt, children, onLook }: { text?: string; visual?: Item extends any ? any : never; sayIt: string; children?: React.ReactNode; onLook?: () => void }) {
+  const s = useScale();
+  const { p } = useWorld();
+  const long = (text?.length ?? 0) > 70;
+  return (
+    <Pop k={sayIt}>
+      <View style={{ width: 860 * s, alignSelf: 'center', marginLeft: 120 * s, marginTop: 14 * s, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 40 * s, borderWidth: 6 * s, borderColor: '#fff', paddingVertical: 18 * s, paddingHorizontal: 26 * s, alignItems: 'center', gap: 14 * s, shadowColor: p.deep, shadowOpacity: 0.22, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 * s, alignSelf: 'stretch' }}>
+          <Btn3D onPress={() => say(sayIt)} color="#fff" shade={p.soft} w={74 * s} h={68 * s} round><Speaker size={38 * s} color={p.deep} /></Btn3D>
+          {!!text && <Text style={{ flex: 1, fontFamily: F.read, fontSize: (long ? 28 : 36) * s, lineHeight: (long ? 38 : 46) * s, color: p.ink }}>{text}</Text>}
+          {onLook && <Btn3D onPress={onLook} color={p.accent} shade={p.deep} w={150 * s} h={64 * s}><Text style={{ fontFamily: F.bubble, color: '#fff', fontSize: 22 * s }}>📖 Look back</Text></Btn3D>}
+        </View>
+        {visual && <VisualView v={visual} />}
+        {children}
+      </View>
+    </Pop>
+  );
+}
+
+function useAsk(text: string, dep: any) {
+  useEffect(() => { const t = setTimeout(() => say(text), 450); return () => clearTimeout(t); }, [dep]);
+}
+
+/* ---------- pick an answer ---------- */
+function ChoiceItem({ it, onRight, onWrong, miss, got, busy, onLook }: P<Extract<Item, { k: 'choice' }>> & { onLook?: () => void }) {
+  const s = useScale();
+  const { p } = useWorld();
+  const [picked, setPicked] = useState<number[]>([]);
+  useEffect(() => setPicked([]), [it]);
+  useAsk(it.say, it);
+  const tap = (i: number) => {
+    if (got || picked.includes(i)) return;
+    const c = it.choices[i];
+    if (i === it.answer) onRight(it.why ? [it.why] : []);
+    else { setPicked(x => [...x, i]); onWrong(miss >= 1 && it.why ? [it.why] : c.say ? [c.say] : []); }
+  };
+  const textOnly = it.choices.every(c => c.text && !c.visual);
+  const longest = Math.max(...it.choices.map(c => (c.text ?? '').length));
+  const stacked = textOnly && longest > 18;   // long answers go in a list, one per line
+  const n = it.choices.length;
+  const w = stacked ? 820 : Math.min(260, (900 - 20 * (n - 1)) / n);
+  return (
+    <View style={{ flex: 1 }}>
+      <Prompt text={it.read ?? it.say} visual={it.visual} sayIt={it.say} onLook={onLook} />
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', marginLeft: 120 * s }}>
+        <View style={{ flexDirection: stacked ? 'column' : 'row', flexWrap: 'wrap', justifyContent: 'center', gap: (stacked ? 12 : 20) * s }}>
+          {it.choices.map((c, i) => {
+            const isAns = i === it.answer, show = (got && isAns) || (miss >= 2 && isAns), gone = picked.includes(i);
+            return (
+              <View key={i} style={{ opacity: gone ? 0.35 : 1, borderRadius: 34 * s, borderWidth: show ? 6 * s : 0, borderColor: '#ffd23f', padding: show ? 0 : 6 * s }}>
+                <Btn3D onPress={() => tap(i)} color={show && got ? '#e9fbe9' : '#fff'} shade={p.soft} w={w * s} h={(stacked ? 74 : c.visual ? 160 : 112) * s} radius={28 * s} disabled={busy && !got}>
+                  {c.visual ? <VisualView v={c.visual} max={0.55} /> : (
+                    <Text numberOfLines={2} style={{ fontFamily: F.read, fontSize: (stacked ? 28 : (c.text ?? '').length > 9 ? 32 : 46) * s, color: p.ink, textAlign: 'center', paddingHorizontal: 12 * s }}>{c.text}</Text>
+                  )}
+                </Btn3D>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/* ---------- type a number ---------- */
+function NumberItem({ it, onRight, onWrong, miss, got, busy }: P<Extract<Item, { k: 'number' }>>) {
+  const s = useScale();
+  const { p } = useWorld();
+  const [val, setVal] = useState('');
+  useEffect(() => setVal(''), [it]);
+  useAsk(it.say, it);
+  const ans = String(it.answer);
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', ...(ans.includes('.') ? ['.'] : ans.includes('/') ? ['/'] : []), '0', '⌫'];
+  const check = () => {
+    if (!val || got) return;
+    const same = val === ans || (Number(val) === Number(ans) && val.trim() !== '' && !isNaN(Number(ans)));
+    if (same) onRight(it.why ? [it.why] : []);
+    else { onWrong(miss >= 1 ? [`The answer is ${ans}.`] : []); setVal(''); }
+  };
+  return (
+    <View style={{ flex: 1, flexDirection: 'row', marginLeft: 130 * s, gap: 20 * s, alignItems: 'flex-start' }}>
+      <View style={{ flex: 1 }}>
+        <Prompt text={it.read ?? it.say} visual={it.visual} sayIt={it.say}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 * s }}>
+            <View style={{ minWidth: 220 * s, height: 96 * s, borderRadius: 24 * s, borderWidth: 5 * s, borderColor: got ? '#3fcf9a' : p.main, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 18 * s }}>
+              <Text style={{ fontFamily: F.bubble, fontSize: 60 * s, color: p.ink }}>{got ? ans : val || ' '}</Text>
+            </View>
+            {!!it.unit && <Text style={{ fontFamily: F.round, fontSize: 32 * s, color: p.ink }}>{it.unit}</Text>}
+          </View>
+          {miss >= 2 && !got && <Text style={{ fontFamily: F.round, fontSize: 24 * s, color: p.deep }}>The answer is {ans}</Text>}
+        </Prompt>
+      </View>
+      <View style={{ width: 300 * s, flexDirection: 'row', flexWrap: 'wrap', gap: 10 * s, marginTop: 14 * s, justifyContent: 'center' }}>
+        {keys.map(k => (
+          <Btn3D key={k} onPress={() => (k === '⌫' ? setVal(v => v.slice(0, -1)) : setVal(v => (v.length < 7 ? v + k : v)))} color="#fff" shade={p.soft} w={86 * s} h={74 * s} radius={22 * s} disabled={busy}>
+            <Text style={{ fontFamily: F.bubble, fontSize: 38 * s, color: p.ink }}>{k}</Text>
+          </Btn3D>
+        ))}
+        <Btn3D onPress={check} color={p.main} shade={p.deep} w={278 * s} h={78 * s} radius={26 * s} disabled={busy || !val}>
+          <Text style={{ fontFamily: F.bubble, fontSize: 34 * s, color: '#fff' }}>Check ✓</Text>
+        </Btn3D>
+      </View>
+    </View>
+  );
+}
+
+/* ---------- put tiles in order ---------- */
+function TilesItem({ it, onRight, onWrong, miss, got, busy }: P<Extract<Item, { k: 'tiles' }>>) {
+  const s = useScale();
+  const { p } = useWorld();
+  const [used, setUsed] = useState<number[]>([]);
+  useEffect(() => setUsed([]), [it]);
+  useAsk(it.say, it);
+  const filled = used.length;
+  const words = it.answer.some(a => a.length > 2);
+  const tap = (i: number) => {
+    if (got || used.includes(i) || filled >= it.answer.length) return;
+    if (it.tiles[i] === it.answer[filled]) {
+      const nu = [...used, i]; setUsed(nu);
+      if (nu.length === it.answer.length) onRight(it.hear ? [it.hear] : []);
+      else if (!words) say(it.tiles[i]);
+    } else onWrong(it.hear ? [it.hear] : []);
+  };
+  const glow = miss >= 2 ? it.tiles.findIndex((t, i) => !used.includes(i) && t === it.answer[filled]) : -1;
+  const slot = words ? 0 : Math.min(120, 700 / Math.max(it.answer.length, 3));
+  return (
+    <View style={{ flex: 1 }}>
+      <Prompt text={it.read ?? it.say} visual={it.visual} sayIt={it.hear ? it.say + ' ' + it.hear : it.say}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 * s, minHeight: 90 * s }}>
+          {it.answer.map((a, i) => words ? (
+            <View key={i} style={{ paddingHorizontal: 16 * s, height: 72 * s, minWidth: 90 * s, borderRadius: 18 * s, borderWidth: 4 * s, borderStyle: i < filled ? 'solid' : 'dashed', borderColor: i < filled ? '#3fcf9a' : p.main, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+              <Text style={{ fontFamily: F.read, fontSize: 32 * s, color: p.ink }}>{i < filled ? a : ''}</Text>
+            </View>
+          ) : (
+            <View key={i} style={{ width: slot * s, height: slot * 1.15 * s, borderRadius: 18 * s, borderWidth: 4 * s, borderStyle: i < filled ? 'solid' : 'dashed', borderColor: i < filled ? '#3fcf9a' : i === filled ? p.main : '#cbd', alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>
+              <Text style={{ fontFamily: F.read, fontSize: slot * 0.7 * s, color: p.ink }}>{i < filled ? a : ''}</Text>
+            </View>
+          ))}
+        </View>
+      </Prompt>
+      <View style={{ flex: 1, justifyContent: 'center', marginLeft: 120 * s }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14 * s }}>
+          {it.tiles.map((t, i) => (
+            <View key={i} style={{ opacity: used.includes(i) ? 0.2 : 1, borderRadius: 28 * s, borderWidth: i === glow ? 5 * s : 0, borderColor: '#ffd23f', padding: i === glow ? 0 : 5 * s }}>
+              <Btn3D onPress={() => tap(i)} color="#fff" shade={p.soft} w={(words ? Math.max(110, t.length * 22 + 40) : 100) * s} h={(words ? 80 : 100) * s} radius={24 * s} disabled={used.includes(i) || (busy && !got)}>
+                <Text style={{ fontFamily: F.read, fontSize: (words ? 32 : 60) * s, color: p.ink }}>{t}</Text>
+              </Btn3D>
+            </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/* ---------- tap every card that fits ---------- */
+function HuntItem({ it, onRight, onWrong, got }: P<Extract<Item, { k: 'hunt' }>>) {
+  const s = useScale();
+  const { p } = useWorld();
+  const [found, setFound] = useState<number[]>([]);
+  const [bad, setBad] = useState<number[]>([]);
+  useEffect(() => { setFound([]); setBad([]); }, [it]);
+  useAsk(it.say, it);
+  const need = it.cards.filter(c => c.yes).length;
+  const tap = (i: number) => {
+    if (got || found.includes(i) || bad.includes(i)) return;
+    const c = it.cards[i];
+    if (c.yes) { const f = [...found, i]; setFound(f); if (f.length === need) onRight([]); else say(c.name); }
+    else { setBad(b => [...b, i]); onWrong([c.name]); }
+  };
+  return (
+    <View style={{ flex: 1, marginLeft: 150 * s }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16 * s, marginTop: 10 * s }}>
+        <Btn3D onPress={() => say(it.say)} color="#fff" shade={p.soft} w={74 * s} h={68 * s} round><Speaker size={38 * s} color={p.deep} /></Btn3D>
+        <View style={{ backgroundColor: '#fff', borderRadius: 999, paddingHorizontal: 26 * s, paddingVertical: 8 * s }}><Text style={{ fontFamily: F.bubble, fontSize: 40 * s, color: p.ink }}>{it.label}</Text></View>
+        <Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: '#fff', textShadowColor: 'rgba(0,0,0,0.3)', textShadowRadius: 4 }}>{found.length} / {need}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14 * s, marginTop: 16 * s }}>
+        {it.cards.map((c, i) => (
+          <Pressable key={i} onPress={() => tap(i)} style={{ width: 150 * s, height: 140 * s, borderRadius: 26 * s, backgroundColor: found.includes(i) ? '#e4fbe9' : '#fff', borderWidth: 5 * s, borderColor: found.includes(i) ? '#3fcf9a' : bad.includes(i) ? '#ff8a8a' : '#fff', alignItems: 'center', justifyContent: 'center', opacity: bad.includes(i) ? 0.45 : 1 }}>
+            <Text style={{ fontSize: 70 * s }}>{c.e}</Text>
+          </Pressable>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/* ---------- read it out loud ---------- */
+function SpeakItem({ it, onRight, onWrong, got, busy, next }: P<Extract<Item, { k: 'speak' }>> & { next: () => void }) {
+  const s = useScale();
+  const { p } = useWorld();
+  const [hint, setHint] = useState('');
+  useEffect(() => { setHint(''); const t = setTimeout(() => say('Read this word.'), 450); return () => clearTimeout(t); }, [it]);
+  const hl = it.sentence ? it.sentence.split(new RegExp(`(\\b${it.word}\\b)`, 'i')) : [];
+  return (
+    <View style={{ flex: 1, marginLeft: 150 * s, alignItems: 'center' }}>
+      <Pop k={it.word}>
+        <View style={{ width: 760 * s, marginTop: 20 * s, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 44 * s, paddingVertical: 24 * s, alignItems: 'center' }}>
+          <Text style={{ fontFamily: F.read, fontSize: 130 * s, lineHeight: 150 * s, color: p.ink }}>{it.word}</Text>
+          {got && it.sentence && <Text style={{ fontFamily: F.read, fontSize: 34 * s, color: p.ink }}>{hl.map((t, i) => <Text key={i} style={t.toLowerCase() === it.word.toLowerCase() ? { backgroundColor: '#ffe680' } : undefined}>{t}</Text>)}</Text>}
+        </View>
+      </Pop>
+      {!!hint && <Text style={{ fontFamily: F.round, fontSize: 24 * s, color: p.ink, backgroundColor: '#fff', borderRadius: 20 * s, paddingHorizontal: 18 * s, paddingVertical: 6 * s, marginTop: 12 * s }}>{hint}</Text>}
+      <View style={{ position: 'absolute', bottom: 20 * s, left: 0, right: 0 }}>
+        <MicRow word={it.word} soundsLike={it.soundsLike ?? []} busy={busy} setHint={setHint} canNext={got}
+          onReplay={() => sayAll([it.word, ...(it.sentence ? [it.sentence] : [])])} onNext={next}
+          onHear={ok => (ok ? onRight([it.word, ...(it.sentence ? [it.sentence] : [])]) : onWrong([it.word]))} />
+      </View>
+    </View>
+  );
+}
+
+/* ---------- reading passages ---------- */
+export function PassageCard({ it, maxH }: { it: Extract<Item, { k: 'passage' }>; maxH: number }) {
+  const s = useScale();
+  const { p } = useWorld();
+  return (
+    <View style={{ width: 900 * s, maxHeight: maxH, backgroundColor: '#fffdf8', borderRadius: 36 * s, borderWidth: 6 * s, borderColor: '#fff', padding: 26 * s }}>
+      <Text style={{ fontFamily: F.bubble, fontSize: 34 * s, color: p.deep, marginBottom: 8 * s }}>{it.title}</Text>
+      <ScrollView>
+        <Text style={{ fontFamily: F.read, fontSize: 27 * s, lineHeight: 42 * s, color: p.ink }}>{it.text}</Text>
+        {it.ref && <Text style={{ fontFamily: F.round, fontSize: 22 * s, color: p.deep, marginTop: 8 * s }}>{it.ref}</Text>}
+      </ScrollView>
+    </View>
+  );
+}
+function PassageItem({ it, onNext }: { it: Extract<Item, { k: 'passage' }>; onNext: () => void }) {
+  const s = useScale();
+  const { p } = useWorld();
+  useEffect(() => { const t = setTimeout(() => (it.say ? sayAll(['Listen and read along.', it.title + '.', it.text]) : say('Read this carefully. Then tap I read it.')), 500); return () => clearTimeout(t); }, [it]);
+  return (
+    <View style={{ flex: 1, marginLeft: 130 * s, alignItems: 'center', paddingTop: 12 * s }}>
+      <PassageCard it={it} maxH={540 * s} />
+      <View style={{ flexDirection: 'row', gap: 20 * s, marginTop: 14 * s }}>
+        <Btn3D onPress={() => sayAll([it.title + '.', it.text])} color="#fff" shade={p.soft} w={240 * s} h={78 * s}><Text style={{ fontFamily: F.bubble, fontSize: 26 * s, color: p.ink }}>🔊 Read it to me</Text></Btn3D>
+        <Btn3D onPress={() => { stopVoice(); onNext(); }} color={p.main} shade={p.deep} w={240 * s} h={78 * s}><Text style={{ fontFamily: F.bubble, fontSize: 28 * s, color: '#fff' }}>I read it ›</Text></Btn3D>
+      </View>
+    </View>
+  );
+}
+
+/* ---------- end of level ---------- */
+export function LevelDone({ stars, passed, onAgain, onBack }: { stars: number; passed: boolean; onAgain: () => void; onBack: () => void }) {
+  const s = useScale();
+  const { p, world } = useWorld();
+  const [fire, setFire] = useState(0);
+  useEffect(() => {
+    setFire(1);
+    const c = activeChild();
+    (async () => {
+      if (passed) { await sayAll(['You did it!', ...(c ? [nameLine(c.name)] : [])]); await say(`You earned ${stars} ${world.treasure}!`); }
+      else await say('Good try! Get two stars to open the next level. Let’s practice it again.');
+    })();
+    return () => stopVoice();
+  }, []);
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', marginLeft: 140 * s }}>
+      <View style={{ width: 720 * s, paddingVertical: 30 * s, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.97)', borderRadius: 44 * s }}>
+        <Text style={{ fontFamily: F.bubble, fontSize: 64 * s, color: passed ? p.deep : p.ink }}>{passed ? 'You did it!' : 'Good try!'}</Text>
+        <View style={{ flexDirection: 'row', gap: 16 * s, marginTop: 10 * s }}>{[0, 1, 2].map(i => <Star key={i} size={84 * s} color={i < stars ? '#ffc93c' : '#e7e3ea'} />)}</View>
+        <Text style={{ fontFamily: F.round, fontSize: 26 * s, color: p.ink, marginTop: 12 * s, textAlign: 'center', paddingHorizontal: 30 * s }}>
+          {passed ? `+${stars} ${world.treasure}  ${world.emoji}` : `Get ${PASS} stars to open the next level.`}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 24 * s, marginTop: 24 * s }}>
+          <Btn3D onPress={onAgain} color={passed ? '#fff' : p.main} shade={passed ? p.soft : p.deep} w={230 * s} h={88 * s}><Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: passed ? p.ink : '#fff' }}>Play again</Text></Btn3D>
+          <Btn3D onPress={onBack} color={passed ? p.main : '#fff'} shade={passed ? p.deep : p.soft} w={230 * s} h={88 * s}><Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: passed ? '#fff' : p.ink }}>{passed ? 'Next ›' : 'Map'}</Text></Btn3D>
+        </View>
+      </View>
+      <Burst fire={passed ? fire : 0} />
+    </View>
+  );
+}

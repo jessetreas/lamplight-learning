@@ -2,22 +2,22 @@ import React, { useEffect, useRef, useState } from 'react';
 import { PanResponder, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { C, F } from '../ui/theme';
-import { BG, Btn3D, Burst, Card, Screen, useScale } from '../ui/Kit';
+import { Btn3D, Burst, Card, useScale } from '../ui/Kit';
 import { Crown, Speaker, Star, Undo } from '../ui/Icons';
-import Princess, { PRINCESSES } from '../ui/Princess';
-import { DRAW_LEVELS2 as DRAW_LEVELS } from '../data/more';
+import { Frame, Guide } from '../ui/Frame';
 import { Item, Stroke, judgeStep } from '../draw/recognize';
 import { say, sayAll, stopVoice } from '../voice';
-import { finishLevel, starsFor } from '../store';
-import { LevelDone } from './common';
+import { finishLevel, starsFor } from '../core/profile';
+import { LevelDone } from '../play/Runner';
+import type { Level } from '../core/types';
 
 const INKS = ['#ff5fa2', '#a67cf0', '#3fcf9a', '#5ab8ff', '#ff8a6b', '#e0a100'];
 const toPath = (st: Stroke) => st.length ? 'M' + st.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L') : '';
 
-export default function Draw({ level, onMap, onHome }: { level: number; onMap: () => void; onHome: () => void }) {
+export default function Draw({ level, title, onBack, onHome }: { courseId: string; level: Level; title: string; onBack: () => void; onHome: () => void }) {
   const s = useScale();
-  const L = DRAW_LEVELS[level];
   const [round, setRound] = useState(0);
+  const L = React.useMemo(() => ({ missions: level.make().map((i: any) => i.mission) as { steps: any[]; memory?: boolean }[] }), [round]);
   const [mi, setMi] = useState(0);        // mission index
   const [step, setStep] = useState(0);    // step inside mission
   const [kept, setKept] = useState<{ d: string; c: string }[]>([]); // finished steps' ink
@@ -27,7 +27,7 @@ export default function Draw({ level, onMap, onHome }: { level: number; onMap: (
   const [busy, setBusy] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const [fire, setFire] = useState(0);
-  const [done, setDone] = useState<null | { stars: number; opened: boolean }>(null);
+  const [done, setDone] = useState<null | { stars: number; passed: boolean }>(null);
   const items = useRef<(Item | undefined)[]>([]);
   const liveRef = useRef<Stroke>([]);
   const inkRef = useRef(0); inkRef.current = ink;
@@ -88,7 +88,7 @@ export default function Draw({ level, onMap, onHome }: { level: number; onMap: (
         await say('d_alldone');
         const total = L.missions.reduce((t, m) => t + m.steps.length, 0);
         const stars = starsFor(mistakes, total);
-        setDone({ stars, opened: finishLevel('draw', level, stars) });
+        setDone({ stars, passed: finishLevel(level.id, stars).passed });
       }
     } else {
       setMistakes(m => m + 1);
@@ -104,13 +104,13 @@ export default function Draw({ level, onMap, onHome }: { level: number; onMap: (
     stopVoice(); setBusy(false); setCur([]);
     if (step + 1 < mission.length) { setStep(step + 1); if (!memory) say(mission[step + 1].voice); }
     else if (mi + 1 < L.missions.length) { setMi(mi + 1); setStep(0); setKept([]); items.current = []; tell(mi + 1); }
-    else setDone({ stars: 3, opened: finishLevel('draw', level, 3) });
+    else setDone({ stars: 3, passed: finishLevel(level.id, 3).passed });
   };
 
-  if (done) return <Screen bg={BG.draw} title="Listen & Draw" onHome={onHome}><LevelDone section="draw" stars={done.stars} opened={done.opened} onAgain={() => setRound(r => r + 1)} onMap={onMap} /></Screen>;
+  if (done) return <Frame title={title} onHome={onHome}><LevelDone stars={done.stars} passed={done.passed} onAgain={() => setRound(r => r + 1)} onBack={onBack} /></Frame>;
 
   return (
-    <Screen bg={BG.draw} title="Listen & Draw" onHome={onHome} onSkip={skip}>
+    <Frame title={title} onHome={onHome} onSkip={skip} guide={false}>
       <View style={{ flex: 1, flexDirection: 'row', gap: 16 * s, paddingBottom: 16 * s }}>
         <View style={{ width: 200 * s, gap: 10 * s, paddingTop: 6 * s }}>
           <Text style={{ fontFamily: F.bubble, fontSize: 20 * s, color: '#fff' }}>Picture {mi + 1} of {L.missions.length}</Text>
@@ -122,7 +122,7 @@ export default function Draw({ level, onMap, onHome }: { level: number; onMap: (
             </View>
           ))}
           <View style={{ flex: 1 }} />
-          <View pointerEvents="none" style={{ marginLeft: -10 * s }}><Princess look={PRINCESSES.luna} pose={fire % 2 ? 'cheer' : 'stand'} width={150 * s} /></View>
+          <View style={{ height: 190 * s }}><Guide cheer={fire} height={180} /></View>
         </View>
         <Card style={{ flex: 1, backgroundColor: '#fff', overflow: 'hidden' }}>
           <View testID="canvas" style={{ flex: 1 }} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} {...pan.panHandlers}>
@@ -145,6 +145,6 @@ export default function Draw({ level, onMap, onHome }: { level: number; onMap: (
         </Card>
       </View>
       <Burst fire={fire} />
-    </Screen>
+    </Frame>
   );
 }
