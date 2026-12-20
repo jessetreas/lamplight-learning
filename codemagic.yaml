@@ -25,8 +25,14 @@ workflows:
     scripts:
       - name: Install
         script: npm ci
-      - name: Check the drawing recognizer
-        script: npx tsx tests/recognize.test.ts
+      - name: Typecheck
+        script: npx tsc --noEmit -p .
+      - name: Check every lesson, path and standard
+        script: |
+          RUNS=2 npx tsx tests/curriculum.test.ts
+          npx tsx tests/paths.test.ts
+          npx tsx tests/scope.test.ts
+          npx tsx tests/cursive.test.ts
       - name: Generate the iOS project
         script: npx expo prebuild --platform ios --non-interactive
       - name: CocoaPods
