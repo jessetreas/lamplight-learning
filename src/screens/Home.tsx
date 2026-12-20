@@ -4,7 +4,8 @@ import React, { useEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SUBJECTS, SubjectId } from '../core/types';
 import { useProfiles } from '../core/profile';
-import { say } from '../core/voice';
+import { sayAll } from '../core/voice';
+let greeted: string | null = null;
 import { DAY_NAMES } from '../curriculum/year';
 import { childSubjects } from '../paths/plan';
 import { nextStation, stations, yearProgress } from '../paths/stations';
@@ -14,8 +15,8 @@ import { useWorld } from '../ui/worldArt';
 import { F } from '../ui/theme';
 import { VoiceStatus } from '../ui/VoiceStatus';
 import { nameLine } from '../play/Runner';
-import { DRAW_LADDER } from '../draw/ladder';
-const drawDone = (c: any) => DRAW_LADDER.filter(l => (c.levels[l.id]?.best ?? 0) >= 2).length;
+import { ladderFor } from '../draw/ladder';
+const drawDone = (c: any) => ladderFor(c.grade).filter(l => (c.levels[l.id]?.best ?? 0) >= 2).length;
 
 export default function Home({ onSubject, onPlay, onPlace, onGrownups, onDraw }: {
   onDraw?: () => void; onSubject: (s: SubjectId) => void; onPlay: (s: SubjectId, levelId: string) => void; onPlace: (s: SubjectId) => void; onGrownups: () => void;
@@ -23,7 +24,13 @@ export default function Home({ onSubject, onPlay, onPlace, onGrownups, onDraw }:
   const s = useScale();
   const { child } = useProfiles();
   const { world, p } = useWorld();
-  useEffect(() => { if (child) say(`Hi ${nameLine(child.name)} What do you want to learn today?`); }, [child?.id]);
+  // the greeting plays once when the app opens (and when another child is picked), not every visit home
+  useEffect(() => {
+    if (!child || greeted === child.id) return;
+    greeted = child.id;
+    const h = new Date().getHours();
+    sayAll([nameLine(child.name), `${h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'}! What do you want to learn today?`]);
+  }, [child?.id]);
   if (!child) return null;
   const subs = childSubjects(child);
   const hour = new Date().getHours();
@@ -85,9 +92,9 @@ export default function Home({ onSubject, onPlay, onPlace, onGrownups, onDraw }:
                 <View style={{ alignItems: 'center', gap: 4 * s, width: '100%', paddingHorizontal: 16 * s }}>
                   <Text style={{ fontSize: 54 * s }}>🎨</Text>
                   <Text style={{ fontFamily: F.bubble, fontSize: 30 * s, color: '#2b2140' }}>Listen & Draw</Text>
-                  <Text numberOfLines={1} style={{ fontFamily: F.round, fontSize: 17 * s, color: '#6b6282' }}>{drawDone(child)} of {DRAW_LADDER.length} levels</Text>
+                  <Text numberOfLines={1} style={{ fontFamily: F.round, fontSize: 17 * s, color: '#6b6282' }}>{drawDone(child)} of {ladderFor(child.grade).length} levels</Text>
                   <View style={{ height: 10 * s, alignSelf: 'stretch', backgroundColor: '#eee8f6', borderRadius: 5 * s, overflow: 'hidden', marginTop: 4 * s }}>
-                    <View style={{ width: `${Math.round(drawDone(child) / DRAW_LADDER.length * 100)}%`, height: '100%', backgroundColor: '#ff8a3d' }} />
+                    <View style={{ width: `${Math.round(drawDone(child) / ladderFor(child.grade).length * 100)}%`, height: '100%', backgroundColor: '#ff8a3d' }} />
                   </View>
                 </View>
               </Btn3D>

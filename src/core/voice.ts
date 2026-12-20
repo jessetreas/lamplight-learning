@@ -10,7 +10,7 @@ import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { File, Directory, Paths } from 'expo-file-system';
 import type { VoiceId } from './profile';
-import { normalize as norm, planClips, type Clip } from './clips';
+import { normalize as norm, planClips, sentences, type Clip } from './clips';
 
 const MAP: Record<string, string> = require('../data/jessica.json');
 const BASE = 'https://assets.vidiq.com/voiceovers/4e47b261-67e4-4d59-a7ed-37035a636b5f/';
@@ -75,7 +75,8 @@ const has = (s: string) => !!MAP[s];
 export function clipsFor(keyOrText: string): Clip[] {
   const text = TEXT[keyOrText] ?? keyOrText;
   if (MAP[keyOrText]) return [{ key: keyOrText, text }];
-  return planClips(text, has, childName).filter(c => has(c.key));
+  // a sentence plays only when every part of it was recorded: half a sentence ("one four three") is worse than none
+  return sentences(text).flatMap(s => { const parts = planClips(s, has, childName); return parts.every(c => has(c.key) || c.key.startsWith('name:')) ? parts.filter(c => has(c.key)) : []; });
 }
 
 /** Start saving the clips of lines about to be said. */

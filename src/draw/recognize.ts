@@ -105,6 +105,19 @@ function smooth(s: Stroke, k = 3): Stroke {
   return s.map((_, i) => { let x = 0, y = 0, n = 0; for (let j = Math.max(0, i - k); j <= Math.min(s.length - 1, i + k); j++) { x += s[j].x; y += s[j].y; n++; } return { x: x / n, y: y / n }; });
 }
 
+/** How far a stroke goes around its own middle, in radians (a full circle is 6.28). */
+function turning(st: Stroke): number {
+  if (st.length < 4) return 0;
+  const c = centroid(st);
+  let sum = 0, prev = Math.atan2(st[0].y - c.y, st[0].x - c.x);
+  for (let i = 1; i < st.length; i++) {
+    const a = Math.atan2(st[i].y - c.y, st[i].x - c.x);
+    let d = a - prev; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI;
+    sum += d; prev = a;
+  }
+  return Math.abs(sum);
+}
+
 export function guessShape(raw: Stroke[]): ShapeGuess {
   const strokes = raw;
   const pts = strokes.flat();
@@ -120,14 +133,18 @@ export function guessShape(raw: Stroke[]): ShapeGuess {
     return { kind: 'line', roundness: 0, corners: 2, closed: false, straight };
   }
   // closed? one stroke must come back near its start; several strokes count as built up
-  const closed = strokes.length > 1 ? true : dist(first, last) < size * 0.38;
+  // children often stop short of the start or loop past it: going most of the way around counts as closed
+  const turn = strokes.length === 1 ? turning(strokes[0]) : 0;
   const hull = convexHull(pts);
   const A = polyArea(hull), P = polyPerim(hull);
   const roundness = P > 0 ? (4 * Math.PI * A) / (P * P) : 0;
   const corners = cornerCount(hull, size * 0.09);
+  // a round stroke that goes around once or a bit more (stopping short or looping past the start) is a circle
+  const roundLoop = turn > 4.9 && turn < 9 && roundness > 0.82;
+  const closed = strokes.length > 1 ? true : dist(first, last) < size * 0.38 || roundLoop;
   // a shape that is mostly empty inside its hull is a scribble, not a closed outline
   const coverage = inkSmooth / (P || 1);
-  if (!closed || coverage < 0.65 || coverage > 1.85 || thin < 0.18) return { kind: 'scribble', roundness, corners, closed, straight };
+  if (!closed || coverage < (roundLoop ? 0.55 : 0.65) || coverage > (roundLoop ? 2.3 : 1.85) || thin < 0.18) return { kind: 'scribble', roundness, corners, closed, straight };
   let kind: ShapeKind;
   if (roundness > 0.885 || (corners >= 6 && roundness > 0.84)) kind = 'circle';
   else if (corners === 3 || roundness < 0.69) kind = 'triangle';

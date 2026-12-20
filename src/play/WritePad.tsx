@@ -153,8 +153,22 @@ export default function WritePad({ it, onRight, onWrong, miss, got }: { it: Writ
                       const pts = st.map(c.map);
                       return <Path key={k} d={toPath(pts.length > 1 ? pts : [pts[0], pts[0]])} stroke={C.lavender} strokeWidth={sw * 0.8} strokeDasharray={`${sw * 0.2} ${sw * 1.1}`} strokeLinecap="round" fill="none" opacity={it.mode === 'trace' ? 0.85 : it.cursive ? 0.32 : 0.22} />;
                     })}
-                    {it.mode !== 'free' && guideOf(c.ch).slice(0, it.cursive ? 1 : undefined).map((st, k) => {
-                      const q = c.map(st[0]);
+                    {it.mode !== 'free' && (() => {
+                      // where each stroke's number goes: at its start, or a little way along it when an earlier
+                      // stroke starts at the same spot (A, B, D, E, a, d...), so "1" is never hidden under "2"
+                      const list = guideOf(c.ch).slice(0, it.cursive ? 1 : undefined);
+                      const spots: { x: number; y: number }[] = [];
+                      list.forEach(st => {
+                        const pts = st.map(c.map);
+                        let q = pts[0];
+                        if (spots.some(o => Math.hypot(o.x - q.x, o.y - q.y) < sw * 2.2)) {
+                          let run = 0;
+                          for (let j = 1; j < pts.length; j++) { run += Math.hypot(pts[j].x - pts[j - 1].x, pts[j].y - pts[j - 1].y); q = pts[j]; if (run > sw * 2.6) break; }
+                        }
+                        spots.push(q);
+                      });
+                      return list.map((st, k) => ({ st, k, q: spots[k] })).reverse();
+                    })().map(({ k, q }) => {
                       return (
                         <React.Fragment key={'d' + k}>
                           <Circle cx={q.x} cy={q.y} r={sw * 0.95} fill={k === 0 ? C.mint : '#7fd8b6'} />

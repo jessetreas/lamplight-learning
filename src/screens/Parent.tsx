@@ -21,6 +21,7 @@ import { useScale } from '../ui/Kit';
 import { F } from '../ui/theme';
 import { Btn, Chip, Field, G, H, Option, P, Row, Stepper, Toggle } from '../ui/Grown';
 import { PATHS } from './Onboarding';
+import { clearProblem, lastProblem } from '../core/oops';
 import { CURSIVE_STYLES, setCursiveStyle } from '../draw/cursive';
 import { CursiveSample } from '../ui/CursiveSample';
 
@@ -332,6 +333,12 @@ function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
   return (
     <>
       <H>Settings</H>
+      {lastProblem() && (
+        <Section title="Last problem" note="Something went wrong here. The app went back home instead of closing. A screenshot of this helps us fix it.">
+          <Text selectable style={{ fontSize: 15 * s, color: G.soft }}>{lastProblem()!.when} · {lastProblem()!.where}{'\n'}{lastProblem()!.message}{'\n'}{lastProblem()!.stack}</Text>
+          <Btn title="Clear" kind="quiet" onPress={() => { clearProblem(); setTaps(t => t); }} />
+        </Section>
+      )}
       {!settings.unlocked && <Subscription onRedeem={onRedeem} />}
       {child && (
         <Section title={`${child.name}'s world and voice`}>

@@ -30,6 +30,21 @@ export function VisualView({ v, max = 1 }: { v: Visual; max?: number }) {
       const rows = Array.from({ length: Math.ceil(v.n / per) }, (_, r) => Array.from({ length: Math.min(per, v.n - r * per) }));
       return <View style={{ gap: 4 * s, alignItems: 'center' }}>{rows.map((r, i) => <View key={i} style={{ flexDirection: 'row', gap: 6 * s }}>{r.map((_, j) => <Text key={j} style={{ fontSize: sz * s }}>{v.e}</Text>)}</View>)}</View>;
     }
+    case 'tally': {
+      // groups of five: four upright marks with a slash across, then the leftover marks
+      const h = 86 * s, gap = 16 * s, groups = Math.floor(v.n / 5), rest = v.n % 5, gw = 4 * gap + 6 * s;
+      const w = groups * (gw + 26 * s) + rest * gap + 12 * s;
+      return <Svg width={Math.max(w, 30 * s)} height={h + 8}>
+        {Array.from({ length: groups }, (_, gi) => {
+          const x0 = 8 * s + gi * (gw + 26 * s);
+          return <G key={gi}>
+            {[0, 1, 2, 3].map(k => <Line key={k} x1={x0 + k * gap} y1={4} x2={x0 + k * gap} y2={h} stroke={ink} strokeWidth={5 * s} strokeLinecap="round" />)}
+            <Line x1={x0 - 8 * s} y1={h * 0.78} x2={x0 + 3 * gap + 8 * s} y2={h * 0.22} stroke={ink} strokeWidth={5 * s} strokeLinecap="round" />
+          </G>;
+        })}
+        {Array.from({ length: rest }, (_, k) => { const x = 8 * s + groups * (gw + 26 * s) + k * gap; return <Line key={'r' + k} x1={x} y1={4} x2={x} y2={h} stroke={ink} strokeWidth={5 * s} strokeLinecap="round" />; })}
+      </Svg>;
+    }
     case 'tenframe': {
       const frames = Math.max(1, Math.ceil(v.n / 10)), c = 46 * s;
       return <View style={{ flexDirection: 'row', gap: 18 * s }}>{Array.from({ length: frames }, (_, f) => (

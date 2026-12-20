@@ -289,7 +289,7 @@ export type DrawStep = StepSpec & { voice: string; label: string };
 export type Mission = { steps: DrawStep[]; memory?: boolean };
 const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 export const st = (label: string, spec: StepSpec, say?: string): DrawStep => ({ ...spec, label, voice: line('d2_' + slug(label), say ?? label + '.') });
-const ink = (n: string) => INK_NAMES.indexOf(n);
+export const ink = (n: string) => INK_NAMES.indexOf(n);
 line('d2_listen_all', 'Listen to all the steps first. Then draw them.');
 line('d2_wrong_color', 'Check your crayon color!');
 line('d2_wrong_place', 'Look where it goes on the page.');

@@ -4,6 +4,7 @@
 // colors, sizes, sides of the page, counting, letters and "listen to it all first" memory levels.
 import type { Level } from '../core/types';
 import { DRAW_LEVELS2, Mission, st } from '../data/more';
+import { ADVANCED } from './advanced';
 
 type Shape = 'circle' | 'square' | 'triangle';
 const S = {
@@ -44,11 +45,16 @@ const STARTER: { name: string; missions: Mission[] }[] = [
   ] },
 ];
 
-const all = [...STARTER, ...DRAW_LEVELS2];
-export const DRAW_PREFIX = 'draw:';
-export const DRAW_LADDER: Level[] = all.map((L, i) => ({
-  id: `${DRAW_PREFIX}${i + 1}`,
+const toLevels = (list: { name: string; missions: Mission[] }[], prefix: string): Level[] => list.map((L, i) => ({
+  id: `${prefix}${i + 1}`,
   title: L.name,
   make: () => L.missions.map(mission => ({ k: 'draw', mission }) as any),
 }));
-export const drawLevel = (id: string) => DRAW_LADDER.find(l => l.id === id);
+export const DRAW_PREFIX = 'draw:';
+/** Kindergarten to 2nd grade: the starter levels from Whitlee's Game, then colors, sizes, places and memory. */
+export const DRAW_LADDER: Level[] = toLevels([...STARTER, ...DRAW_LEVELS2], DRAW_PREFIX);
+/** 3rd to 5th grade: a few of the harder picture levels to warm up, then the thinking levels. */
+const WARM = DRAW_LEVELS2.filter(l => ['Count and color', 'Above and below', 'Remember three again', 'Remember four'].includes(l.name));
+export const DRAW_LADDER_UPPER: Level[] = toLevels([...WARM, ...ADVANCED], 'drawx:');
+export const ladderFor = (grade: number) => (grade >= 3 ? DRAW_LADDER_UPPER : DRAW_LADDER);
+export const drawLevel = (id: string) => [...DRAW_LADDER, ...DRAW_LADDER_UPPER].find(l => l.id === id);

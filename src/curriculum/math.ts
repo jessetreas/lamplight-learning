@@ -287,7 +287,7 @@ const expanded = (digits: number) => (): Item => { const n = rnd(10 ** (digits -
   () => num(`What number is ${parts.join(' + ')}?`, n, { visual: big(parts.join(' + ')) }),
   () => mc(`Which is the expanded form of ${n.toLocaleString('en-US')}?`, parts.join(' + '), [parts.map(p => p / 10 || p).join(' + '), String(n).split('').join(' + '), parts.slice().reverse().map((p, i) => i === 0 ? p * 10 : p).join(' + ')]),
 ])(); };
-const tally = (): Item => { const n = rnd(3, 17); const marks = '𝍸 '.repeat(Math.floor(n / 5)) + '|'.repeat(n % 5); return num('How many do these tally marks show?', n, { visual: { v: 'big', text: marks.trim() || '|' } }); };
+const tally = (): Item => { const n = rnd(3, 17); return num('How many do these tally marks show?', n, { visual: { v: 'tally', n } }); };
 const estimate = (): Item => { const a = rnd(11, 89), b = rnd(11, 89), r = (x: number) => Math.round(x / 10) * 10; return mc(`Estimate by rounding to tens: ${a} + ${b} is about...`, String(r(a) + r(b)), [String(r(a) + r(b) + 10), String(r(a) + r(b) - 10), String(a + b + 20)]); };
 const perimShape = (): Item => { const sides = rnd(3, 6), len = rnd(2, 9), names = ['', '', '', 'triangle', 'square', 'pentagon', 'hexagon']; return num(`Each side of this ${names[sides]} is ${len} cm. What is the perimeter?`, sides * len, { visual: { v: 'shape', shape: names[sides] }, unit: 'cm' }); };
 const temp = (): Item => one([

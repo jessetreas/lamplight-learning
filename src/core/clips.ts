@@ -37,7 +37,15 @@ const EMOJI_SAY: Record<string, string> = {
   '🐶': 'dog', '🏠': 'house', '⭐': 'star', '🌙': 'moon', '🐟': 'fish', '🪣': 'bucket',
 };
 const EMOJI = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u200D(?:\p{Extended_Pictographic})?|\p{Emoji_Modifier})*/gu;
-export const spokenText = (text: string) => normalize(text.replace(EMOJI, e => EMOJI_SAY[e.replace(/\uFE0F/g, '')] ?? '')
+// Math written with symbols is said in words: "1/4 ÷ 3 = ?" -> "1 fourth divided by 3 equals what?"
+const DEN: Record<string, [string, string]> = { 2: ['half', 'halves'], 3: ['third', 'thirds'], 4: ['fourth', 'fourths'], 5: ['fifth', 'fifths'], 6: ['sixth', 'sixths'], 7: ['seventh', 'sevenths'], 8: ['eighth', 'eighths'], 9: ['ninth', 'ninths'], 10: ['tenth', 'tenths'], 12: ['twelfth', 'twelfths'], 100: ['hundredth', 'hundredths'] };
+export const mathWords = (t: string) => !/\d/.test(t) ? t : t
+  .replace(/\b(\d+)\/(\d+)\b/g, (m, a, b) => (DEN[b] ? `${a} ${DEN[b][a === '1' ? 0 : 1]}` : `${a} over ${b}`))
+  .replace(/\s*÷\s*/g, ' divided by ').replace(/\s*×\s*/g, ' times ')
+  .replace(/(\d)\s*[−–]\s*(?=\d)/g, '$1 minus ').replace(/(\d)\s*\+\s*(?=\d)/g, '$1 plus ')
+  .replace(/\s*=\s*\?/g, ' equals what?').replace(/(\d)\s*=\s*/g, '$1 equals ')
+  .replace(/\s\+\s/g, ' plus ').replace(/\s[−–]\s/g, ' minus ');
+export const spokenText = (text: string) => normalize(mathWords(text).replace(EMOJI, e => EMOJI_SAY[e.replace(/\uFE0F/g, '')] ?? '')
   .replace(/_{2,}/g, 'blank').replace(/([.?!])\1+/g, '$1').replace(/\.{2,}/g, '.'));
 
 /** Split into sentences, never inside a quotation. */

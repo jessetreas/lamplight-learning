@@ -81,6 +81,8 @@ export const UPPER: Record<string, Stroke[]> = {
 /** Stroke-order shape for a digit (the first template of each). */
 export const DIGIT: Record<string, Stroke[]> = {};
 for (const [d, s] of DIGIT_TEMPLATES) if (!DIGIT[String(d)]) DIGIT[String(d)] = s;
+// the school 4 (open top): down and across, then the tall line from the top
+DIGIT['4'] = DIGIT_TEMPLATES.find(([d, s]) => d === 4 && s.length === 2 && s[1][0].y === 0)![1];
 
 export type GlyphClass = 'lower' | 'upper' | 'digit';
 export const classOf = (ch: string): GlyphClass => /[0-9]/.test(ch) ? 'digit' : ch === ch.toLowerCase() ? 'lower' : 'upper';

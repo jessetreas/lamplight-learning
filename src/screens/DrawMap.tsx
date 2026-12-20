@@ -3,7 +3,8 @@ import React, { useEffect } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { PASS, getState, useProfiles } from '../core/profile';
 import { say } from '../core/voice';
-import { DRAW_LADDER } from '../draw/ladder';
+import { ladderFor } from '../draw/ladder';
+export const activeLadder = () => { const s = getState(); return ladderFor(s.children.find(c => c.id === s.active)?.grade ?? 0); };
 import { Frame } from '../ui/Frame';
 import { Btn3D, useScale } from '../ui/Kit';
 import { Star } from '../ui/Icons';
@@ -15,7 +16,8 @@ export const FREE_DRAW = 4;
 
 export function drawOpen(i: number): { open: boolean; paid: boolean } {
   const { child, settings } = { child: getState().children.find(c => c.id === getState().active), settings: getState().settings };
-  const prev = i === 0 ? PASS : child?.levels[DRAW_LADDER[i - 1].id]?.best ?? 0;
+  const L = activeLadder();
+  const prev = i === 0 ? PASS : child?.levels[L[i - 1].id]?.best ?? 0;
   return { open: i === 0 || prev >= PASS || !!child?.plan.free, paid: !settings.unlocked && i >= FREE_DRAW };
 }
 
@@ -29,7 +31,7 @@ export default function DrawMap({ onHome, onPlay, onLocked }: { onHome: () => vo
   return (
     <Frame title="Listen & Draw" onHome={onHome}>
       <ScrollView contentContainerStyle={{ flexDirection: 'row', flexWrap: 'wrap', gap: 18 * s, justifyContent: 'center', paddingVertical: 12 * s, paddingBottom: 40 * s, paddingLeft: 130 * s }} showsVerticalScrollIndicator={false}>
-        {DRAW_LADDER.map((l, i) => {
+        {activeLadder().map((l, i) => {
           const best = child.levels[l.id]?.best ?? 0;
           const { open, paid } = drawOpen(i);
           return (

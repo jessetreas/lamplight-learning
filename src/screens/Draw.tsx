@@ -49,20 +49,44 @@ export default function Draw({ level, title, onBack, onHome }: { courseId: strin
     return () => stopVoice();
   }, [round]);
 
+  /**
+   * Match what she drew to this step and, if she kept going, the steps after it: a memory picture is
+   * often drawn all at once. Strokes are split in the order she drew them; the split that finishes the
+   * most steps and uses every stroke wins.
+   */
+  const solve = (strokes: Stroke[], inks: number[]) => {
+    const ctxOf = (a: number, b: number) => ({ w: size.w, h: size.h, inks: inks.slice(a, b) });
+    let best: { items: Item[]; ends: number[] } | null = null;
+    const go = (si: number, from: number, got: Item[], ends: number[], its: (Item | undefined)[]) => {
+      if (from === strokes.length) { if (got.length && (!best || got.length > best.items.length)) best = { items: got, ends }; return; }
+      if (si >= mission.length) return;
+      for (let k = from + 1; k <= strokes.length; k++) {
+        const v = judgeStep(mission[si], strokes.slice(from, k), its, ctxOf(from, k));
+        if (v.ok) { const next = [...its]; next[si] = v.item; go(si + 1, k, [...got, v.item!], [...ends, k], next); }
+      }
+    };
+    if (strokes.length <= 14) go(step, 0, [], [], items.current);
+    return best as { items: Item[]; ends: number[] } | null;
+  };
+
   const check = async () => {
     if (busy) return;
     setBusy(true);
     try {
-    const v = judgeStep(st, cur.map(c => c.pts), items.current, { w: size.w, h: size.h, inks: cur.map(c => INKS.indexOf(c.c)) });
+    const strokes = cur.map(c => c.pts), inks = cur.map(c => INKS.indexOf(c.c));
+    const multi = memory || cur.length > 1 ? solve(strokes, inks) : null;
+    const v = multi ? { ok: true, item: multi.items[0], why: 'ok' } : judgeStep(st, strokes, items.current, { w: size.w, h: size.h, inks });
     if (v.ok) {
-      items.current[step] = v.item;
+      const got = multi ? multi.items : [v.item!];
+      got.forEach((it, i) => { items.current[step + i] = it; });
+      const done = step + got.length;
       setKept(k => [...k, ...cur]);
       setCur([]);
       setFire(f => f + 1);
-      if (step + 1 < mission.length) {
+      if (done < mission.length) {
         await say('d_perfect');
-        setStep(step + 1);
-        if (!memory) await sayAll(['d_listen', mission[step + 1].voice]);
+        setStep(done);
+        if (!memory) await sayAll(['d_listen', mission[done].voice]);
       } else if (mi + 1 < L.missions.length) {
         await say('d_alldone');
         setMi(mi + 1); setStep(0); setKept([]); items.current = [];
@@ -77,7 +101,8 @@ export default function Draw({ level, title, onBack, onHome }: { courseId: strin
       setMistakes(m => m + 1);
       const why = v.why;
       await say(why === 'wrong color' ? 'd2_wrong_color' : why === 'wrong place' ? 'd2_wrong_place' : why.startsWith('not big') || why.startsWith('not small') ? 'd2_wrong_size' : why.startsWith('drew') ? 'd2_wrong_count' : 'd_retry');
-      setCur([]);
+      // keep her drawing on a memory picture: take back only the last stroke so she can fix it
+      if (memory && cur.length > 1) setCur(c => c.slice(0, -1)); else setCur([]);
       await say(st.voice);
     }
     } catch {} finally { setBusy(false); }

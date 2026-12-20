@@ -16,6 +16,7 @@ export type Visual =
   | { v: 'emoji'; items: string[]; size?: number }                       // a row/grid of pictures
   | { v: 'count'; e: string; n: number }                                 // n of one picture, to count
   | { v: 'tenframe'; n: number }
+  | { v: 'tally'; n: number }                                            // tally marks in groups of five
   | { v: 'blocks'; hundreds: number; tens: number; ones: number }        // base-ten blocks
   | { v: 'clock'; h: number; m: number }
   | { v: 'coins'; coins: ('p' | 'n' | 'd' | 'q' | 'h')[] }

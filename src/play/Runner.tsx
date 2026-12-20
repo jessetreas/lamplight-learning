@@ -37,6 +37,8 @@ export function readsAloud(courseId: string, levelId: string): boolean {
   return gradeFor(c, courseId.replace(/^place-/, '') as any) < 3;
 }
 export const nameLine = (name: string) => name.trim() + '!';
+/** "You did it! You earned three jewels!" with the number as a word, recorded whole for every world. */
+export const praiseLine = (stars: number, treasure: string) => `You did it! You earned ${['zero', 'one', 'two', 'three'][Math.max(0, Math.min(3, stars))]} ${treasure}!`;
 
 export default function Runner({ courseId, level, title, onBack, onHome, check, onNext }: {
   courseId: string; level: Level; title: string; onBack: () => void; onHome: () => void;
@@ -52,6 +54,8 @@ export default function Runner({ courseId, level, title, onBack, onHome, check, 
     const made = level.make();
     // a couple of things missed on an earlier day come back first (not inside reading passages)
     const back = check || made.some(i => i.k === 'passage') ? [] : reviewFor(courseId).map(r => r.item as Item);
+    // a lesson that teaches first (a story or a teaching card) keeps its teaching first; review comes after
+    if (made.some(i => i.k === 'story' || i.k === 'teach')) return [...made, ...back];
     return [...back, ...made];
   }, [round]);
   const [pos, setPos] = useState(0);
@@ -439,7 +443,8 @@ export function LevelDone({ stars, passed, onAgain, onBack, onAnother, wayTitle,
     const c = activeChild();
     (async () => {
       if (test) { await say(passed ? 'You tested out! The next week is open.' : 'Not yet. Keep going with this week’s lessons.'); return; }
-      if (passed) { await sayAll(['You did it!', ...(c ? [nameLine(c.name)] : [])]); await say(`You earned ${stars} ${world.treasure}!`); }
+      // her name first, then one whole recorded sentence, so it flows like Whitlee's Game
+      if (passed) await sayAll([...(c ? [nameLine(c.name)] : []), praiseLine(stars, world.treasure)]);
       else await say(onAnother ? 'Good try! Let’s learn this another way. Tap the glowing button.' : 'Good try! Get two stars to open the next level. Let’s practice it again.');
     })();
     return () => stopVoice();

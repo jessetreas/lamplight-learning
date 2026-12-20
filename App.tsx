@@ -26,11 +26,22 @@ import Parent from './src/screens/Parent';
 import Gate from './src/screens/Gate';
 import Runner from './src/play/Runner';
 import Draw from './src/screens/Draw';
-import DrawMap, { drawOpen } from './src/screens/DrawMap';
-import { DRAW_LADDER, drawLevel } from './src/draw/ladder';
+import DrawMap, { activeLadder, drawOpen } from './src/screens/DrawMap';
+import { drawLevel } from './src/draw/ladder';
 import { setCursiveStyle } from './src/draw/cursive';
 import { Frame } from './src/ui/Frame';
 import Unlock from './src/screens/Unlock';
+import { catchAll, loadProblem, saveProblem } from './src/core/oops';
+
+let where = 'start';
+catchAll(() => where);
+/** If a screen breaks, save what happened and go home instead of closing the app. */
+class Boundary extends React.Component<{ onReset: () => void; children: React.ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  componentDidCatch(e: any) { saveProblem(where, e); setTimeout(() => { this.setState({ bad: false }); this.props.onReset(); }, 50); }
+  render() { return this.state.bad ? <View style={{ flex: 1, backgroundColor: '#ece6ff' }} /> : this.props.children; }
+}
 
 for (const [k, t] of Object.entries(LINES)) registerText(k, t);
 
@@ -46,7 +57,7 @@ function devPreview(setRoute: (r: Route) => void) {
   if (!q.has('preview')) return;
   const grade = Number(q.get('grade') ?? 0) as any;
   if (!getState().children.length) addChild({ name: q.get('name') ?? 'Ava', grade, world: (q.get('world') ?? WORLDS[0].id) as any, voice: 'grace', plan: { path: 'comprehensive', subjects: {}, daysPerWeek: 5, free: true } });
-  setSettings({ setup: true, unlocked: !q.has('locked'), ...(q.get('tool') ? { tool: q.get('tool') as any } : {}) });
+  setSettings({ setup: true, unlocked: !q.has('locked'), ...(q.get('cursive') ? { cursive: q.get('cursive') as any } : {}), ...(q.get('tool') ? { tool: q.get('tool') as any } : {}) });
   const subject = q.get('subject') as SubjectId | null;
   const child = getState().children[0];
   if (subject) {
@@ -63,7 +74,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const { child, children, settings } = useProfiles();
 
-  useEffect(() => { loadProfiles().then(() => { devPreview(setRoute); setReady(true); refreshAccess().catch(() => {}); prepareVoices(); }); }, []);
+  useEffect(() => { loadProblem(); loadProfiles().then(() => { devPreview(setRoute); setReady(true); refreshAccess().catch(() => {}); prepareVoices(); }); }, []);
   useEffect(() => { if (child) setVoice(child.voice).catch(() => {}); }, [child?.id, child?.voice]);
   useEffect(() => { setCursiveStyle(settings.cursive); }, [settings.cursive]);
   useEffect(() => { if (child) setNameSound(child.name, child.sayAs); }, [child?.id, child?.name, child?.sayAs]);
@@ -77,6 +88,7 @@ export default function App() {
 
   if (!fonts || !ready) return <View style={{ flex: 1, backgroundColor: '#ece6ff' }} />;
   const go = (r: Route) => { stopVoice(); stopListening(); setRoute(r); };
+  where = JSON.stringify(route) + (child ? ` grade ${child.grade}` : '');
   const home = () => go({ name: 'home' });
 
   let screen: React.ReactNode;
@@ -86,7 +98,7 @@ export default function App() {
   else if (route.name === 'parent') screen = <Parent key={route.tab ?? 'p'} start={route.tab} onClose={home} onAddChild={() => go({ name: 'addChild' })} onRedeem={() => redeemCode().catch(() => {})} />;
   else if (route.name === 'drawmap') screen = <DrawMap onHome={home} onPlay={id => go({ name: 'draw', levelId: id })} onLocked={() => go({ name: 'gate', then: 'settings' })} />;
   else if (route.name === 'draw') {
-    const level = drawLevel(route.levelId); const i = DRAW_LADDER.findIndex(l => l.id === route.levelId);
+    const level = drawLevel(route.levelId); const i = activeLadder().findIndex(l => l.id === route.levelId);
     screen = level && (drawOpen(i).open && !drawOpen(i).paid || settings.dev)
       ? <Draw key={route.levelId} courseId="draw" level={level} title={`Listen & Draw: ${level.title}`} onBack={() => go({ name: 'drawmap' })} onHome={home} />
       : <DrawMap onHome={home} onPlay={id => go({ name: 'draw', levelId: id })} onLocked={() => go({ name: 'gate', then: 'settings' })} />;
@@ -113,7 +125,7 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar hidden />
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        {screen}
+        <Boundary onReset={home}>{screen}</Boundary>
       </KeyboardAvoidingView>
     </GestureHandlerRootView>
   );
