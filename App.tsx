@@ -26,12 +26,13 @@ import Gate from './src/screens/Gate';
 import Runner from './src/play/Runner';
 import Draw from './src/screens/Draw';
 import { Frame } from './src/ui/Frame';
+import Unlock from './src/screens/Unlock';
 
 for (const [k, t] of Object.entries(LINES)) registerText(k, t);
 
 type Route =
   | { name: 'home' } | { name: 'map'; subject: SubjectId } | { name: 'play'; subject: SubjectId; levelId: string; from: 'home' | 'map' }
-  | { name: 'place'; subject: SubjectId } | { name: 'gate' } | { name: 'parent' } | { name: 'addChild' };
+  | { name: 'place'; subject: SubjectId } | { name: 'gate'; then?: 'settings' } | { name: 'parent'; tab?: 'settings' } | { name: 'addChild' } | { name: 'unlock'; subject: SubjectId };
 
 /** Web preview for checking screens: ?preview&grade=2&subject=writing&i=5 opens that station directly. Never runs on a device. */
 function devPreview(setRoute: (r: Route) => void) {
@@ -40,7 +41,7 @@ function devPreview(setRoute: (r: Route) => void) {
   if (!q.has('preview')) return;
   const grade = Number(q.get('grade') ?? 0) as any;
   if (!getState().children.length) addChild({ name: q.get('name') ?? 'Ava', grade, world: (q.get('world') ?? WORLDS[0].id) as any, voice: 'grace', plan: { path: 'comprehensive', subjects: {}, daysPerWeek: 5, free: true } });
-  setSettings({ setup: true, ...(q.get('tool') ? { tool: q.get('tool') as any } : {}) });
+  setSettings({ setup: true, unlocked: !q.has('locked'), ...(q.get('tool') ? { tool: q.get('tool') as any } : {}) });
   const subject = q.get('subject') as SubjectId | null;
   const child = getState().children[0];
   if (subject) {
@@ -74,15 +75,18 @@ export default function App() {
   let screen: React.ReactNode;
   if (!settings.setup || !children.length) screen = <Onboarding onDone={home} />;
   else if (route.name === 'addChild') screen = <Onboarding addingChild onDone={() => go({ name: 'parent' })} />;
-  else if (route.name === 'gate') screen = <Frame guide={false}><Gate onPass={() => go({ name: 'parent' })} onCancel={home} /></Frame>;
-  else if (route.name === 'parent') screen = <Parent onClose={home} onAddChild={() => go({ name: 'addChild' })} onRedeem={() => redeemCode().catch(() => {})} />;
+  else if (route.name === 'gate') screen = <Frame guide={false}><Gate onPass={() => go({ name: 'parent', tab: route.then })} onCancel={home} /></Frame>;
+  else if (route.name === 'parent') screen = <Parent key={route.tab ?? 'p'} start={route.tab} onClose={home} onAddChild={() => go({ name: 'addChild' })} onRedeem={() => redeemCode().catch(() => {})} />;
+  else if (route.name === 'unlock') screen = <Unlock onGrownups={() => go({ name: 'gate', then: 'settings' })} onBack={() => go({ name: 'map', subject: route.subject })} />;
   else if (!child) screen = <Onboarding addingChild onDone={home} />;
   else if (route.name === 'map') screen = <CourseMap subject={route.subject} onHome={home} onPlay={levelId => go({ name: 'play', subject: route.subject, levelId, from: 'map' })} />;
   else if (route.name === 'place') screen = <Placement subject={route.subject} onHome={home} onDone={() => go({ name: 'map', subject: route.subject })} />;
   else if (route.name === 'play') {
     const back = () => (route.from === 'map' ? go({ name: 'map', subject: route.subject }) : home());
-    const level = route.levelId.startsWith('help:') ? helpLevel(child, route.levelId) : stations(child, route.subject).list.find(st => st.level.id === route.levelId)?.level;
-    if (!level) screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
+    const st = route.levelId.startsWith('help:') ? null : stations(child, route.subject).list.find(x => x.level.id === route.levelId);
+    const level = route.levelId.startsWith('help:') ? helpLevel(child, route.levelId) : st?.level;
+    if (st?.paid) screen = <Unlock onGrownups={() => go({ name: 'gate', then: 'settings' })} onBack={back} />;
+    else if (!level) screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
     else {
       const first = level.make()[0];
       const props = { key: route.levelId, courseId: route.subject, level, title: level.title, onBack: back, onHome: home };

@@ -65,6 +65,7 @@ export default function CourseMap({ subject, onPlay, onHome }: { subject: Subjec
                       borderWidth: 5 * s, borderColor: here ? p.deep : '#fff', shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 4, shadowOffset: { width: 0, height: 3 } }}>
                       {!st.open ? <Lock size={30 * s} /> : <Text style={{ fontFamily: F.bubble, fontSize: 28 * s, color: st.best >= 2 || here ? '#fff' : p.ink }}>{st.day === 5 ? '✓' : st.day}</Text>}
                     </View>
+                    {st.paid && <Text style={{ position: 'absolute', top: -6 * s, right: 14 * s, fontSize: 24 * s }}>💎</Text>}
                     <Text numberOfLines={1} style={{ fontFamily: F.round, fontSize: 15 * s, color: '#4d4566', marginTop: 4 * s }}>{DAY_NAMES[st.day - 1]}</Text>
                     <View style={{ flexDirection: 'row', height: 18 * s }}>
                       {[1, 2, 3].map(k => <Star key={k} size={17 * s} color={st.best >= k ? '#ffc93c' : '#e3ddee'} />)}

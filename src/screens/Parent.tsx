@@ -1,7 +1,8 @@
 // The parent area (behind the grown-ups check): children, each child's learning plan,
 // weekly reports, and settings.
 import React, { useMemo, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { FREE_WEEKS, PLANS, Price, manageSubscription, prices, restore, subscribe } from '../core/store';
 import Svg, { Polyline } from 'react-native-svg';
 import { GRADES, Grade, SUBJECTS, SubjectId, gradeName, gradeShort } from '../core/types';
 import { WORLDS } from '../core/worlds';
@@ -21,10 +22,10 @@ import { PATHS } from './Onboarding';
 type Tab = 'children' | 'plan' | 'reports' | 'settings';
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-export default function Parent({ onClose, onAddChild, onRedeem }: { onClose: () => void; onAddChild: () => void; onRedeem: () => void }) {
+export default function Parent({ onClose, onAddChild, onRedeem, start = 'children' }: { onClose: () => void; onAddChild: () => void; onRedeem: () => void; start?: Tab }) {
   const s = useScale();
   const { child, children, settings } = useProfiles();
-  const [tab, setTab] = useState<Tab>('children');
+  const [tab, setTab] = useState<Tab>(start);
   const tabs: [Tab, string][] = [['children', 'Children'], ['plan', 'Learning plan'], ['reports', 'Reports'], ['settings', 'Settings']];
   return (
     <View style={{ flex: 1, backgroundColor: '#f4f1fb', flexDirection: 'row' }}>
@@ -247,6 +248,53 @@ function Journal({ child }: { child: Child }) {
   );
 }
 
+function Subscription({ onRedeem }: { onRedeem: () => void }) {
+  const s = useScale();
+  const { settings } = useProfiles();
+  const [list, setList] = useState<Price[]>([]);
+  const [busy, setBusy] = useState('');
+  const [msg, setMsg] = useState('');
+  React.useEffect(() => { prices().then(setList).catch(() => {}); }, []);
+  const run = async (key: string, f: () => Promise<unknown>, done = '') => {
+    setBusy(key); setMsg('');
+    try { await f(); if (done) setMsg(done); } catch (e) { setMsg((e as Error).message || 'Something went wrong. Please try again.'); }
+    setBusy('');
+  };
+  return (
+    <Section title="Subscription" note={settings.unlocked ? undefined : `The first ${FREE_WEEKS} weeks of every subject are free. A subscription opens the whole school year in every subject, for every child on this iPad.`}>
+      {settings.unlocked ? (
+        <>
+          <P>Lamplight is unlocked. Thank you!</P>
+          <Row wrap gap={10}><Btn small kind="quiet" title="Manage subscription" onPress={() => manageSubscription()} /></Row>
+        </>
+      ) : (
+        <View style={{ gap: 12 * s }}>
+          {PLANS.map(pl => {
+            const pr = list.find(x => x.sku === pl.sku);
+            return (
+              <Option key={pl.sku} title={`${pl.label}${pr ? ' · ' + pr.price : ''}`} detail={pl.note || (pr ? pr.title : 'Price shown by the App Store')}
+                selected={false} onPress={() => run(pl.sku, () => subscribe(pl.sku))} />
+            );
+          })}
+          {busy && <P soft>Talking to the App Store...</P>}
+        </View>
+      )}
+      <Row wrap gap={10}>
+        <Btn small title="Redeem a promo code" onPress={() => run('code', async () => { onRedeem(); })} />
+        <Btn small kind="quiet" title="Restore purchases" onPress={() => run('restore', async () => { const ok = await restore(); if (!ok) throw new Error('No active subscription was found for this Apple ID.'); }, 'Your subscription is restored.')} />
+      </Row>
+      {!!msg && <P soft>{msg}</P>}
+      <P soft>Subscriptions renew automatically unless canceled at least 24 hours before the end of the period. Manage or cancel any time in Settings, then your Apple ID, then Subscriptions.</P>
+      <Row wrap gap={14}>
+        <Pressable onPress={() => Linking.openURL(TERMS_URL)}><Text style={{ color: G.brand, fontSize: 16 * s }}>Terms of Use</Text></Pressable>
+        <Pressable onPress={() => Linking.openURL(PRIVACY_URL)}><Text style={{ color: G.brand, fontSize: 16 * s }}>Privacy Policy</Text></Pressable>
+      </Row>
+    </Section>
+  );
+}
+const TERMS_URL = 'https://www.apple.com/legal/internet-services/itunes/dev/stdeula/';
+const PRIVACY_URL = 'https://jessetreas.github.io/lamplight-voices/privacy.html';
+
 function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
   const s = useScale();
   const { child, settings } = useProfiles();
@@ -255,6 +303,7 @@ function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
   return (
     <>
       <H>Settings</H>
+      {!settings.unlocked && <Subscription onRedeem={onRedeem} />}
       {child && (
         <Section title={`${child.name}'s world and voice`}>
           <Row wrap gap={10}>{WORLDS.map(w => <Chip key={w.id} label={`${w.emoji} ${w.name}`} selected={child.world === w.id} onPress={() => updateChild(child.id, { world: w.id })} />)}</Row>
@@ -276,10 +325,7 @@ function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
         </Row>
         <P soft>{(settings.tool ?? 'auto') === 'auto' ? (settings.penSeen ? 'A pencil has been used here, so pen mode is on.' : 'Pen mode turns on the first time a pencil touches the screen.') : ''}</P>
       </Section>
-      <Section title="Subscription">
-        <P>{settings.unlocked ? 'Lamplight is unlocked. Thank you!' : 'Free trial lessons only. Subscribe to unlock the whole year in every subject.'}</P>
-        <Row wrap gap={10}><Btn small title="Redeem a promo code" onPress={onRedeem} /></Row>
-      </Section>
+      {settings.unlocked && <Subscription onRedeem={onRedeem} />}
       <Pressable onPress={() => setTaps(t => t + 1)}><Text style={{ color: '#b3abc6', fontSize: 15 * s, textAlign: 'center' }}>Lamplight 1.0</Text></Pressable>
       {taps >= 7 && (
         <Section title="Developer">
