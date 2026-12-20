@@ -6,7 +6,7 @@ import { Week, yearCourse } from './year';
 import { K_MORE, G1_MORE, G1_MORE_VERSES, G2_MORE, G2_MORE_VERSES } from './bibleMore';
 import { ABC, STORIES, QUESTIONS } from '../data/bible';
 import { MV, NT, OT, Q, St, bookBefore, bookNext, bookTestament, bookTiles, facts, mv, qItem, storyBlock, verseFill, verseOrder, verseRef, verseSet } from './bibleKit';
-import { G3_BIBLE, G4_BIBLE, G5_BIBLE } from './bible35';
+import { G3_BIBLE, G4_BIBLE, G5_BIBLE, G3_WEEKS } from './bible35';
 
 const L = (id: string, title: string, make: () => Item[]): Level => ({ id, title, make });
 
@@ -347,7 +347,7 @@ const G2_ORDER = ['Abraham and Lot', 'Joseph in prison', 'The burning bush and t
 const g2Extra = (i: number) => () => i < 12 ? [bookNext(OT, 17), bookBefore(OT, 17)] : i < 21 ? [bookNext(OT), bookTiles(OT, 17 + (i % 3) * 3, 4)] : i < 30 ? [bookNext(NT, 14), ...facts(WHO_SAID, 1)] : [bookNext(NT), bookTiles(NT, 5 + (i % 4) * 3, 4), ...facts(WHO_SAID, 1)];
 const G2_WEEKS: Week[] = G2_ORDER.map((t, i) => storyWeek(byTitle(G2_ALL, t), [G2_V[i]], G2_V, g2Extra(i)));
 
-export const BIBLE_WEEKS: Partial<Record<Grade, Week[]>> = { 0: K_WEEKS, 1: G1_WEEKS, 2: G2_WEEKS };
+export const BIBLE_WEEKS: Partial<Record<Grade, Week[]>> = { 0: K_WEEKS, 1: G1_WEEKS, 2: G2_WEEKS, 3: G3_WEEKS };
 export function bibleCourse(g: Grade): Course {
   const w = BIBLE_WEEKS[g];
   if (w) return yearCourse('bible', g, 'Bible', `b${g}`, w);

@@ -408,3 +408,25 @@ export const G5_BIBLE: Unit[] = [
     L('b5w', '5th grade review', () => shuffle([...pick(G5_VERSES, 3).map(v => verseFinish(v, G5_VERSES)), ...pick(G5_VERSES, 2).map(v => verseFill(v, G5_VERSES, true)), ...facts(DOCTRINE, 3), fruitItem(), armorItem()]).concat(passageBlock(pick(G5, 1)[0]))),
   ] },
 ];
+
+/* ---------- 3rd to 5th grade as 36-week years ---------- */
+import { G3_MORE, G3_MORE_VERSES } from './bible3More';
+import { Week } from './year';
+export function passageWeek(p: Pa, verses: MV[], pool: MV[], extra: () => Item[] = () => []): Week {
+  return {
+    title: p.title,
+    days: [p.title, `Verse: ${verses.map(v => v.ref).join(', ')}`, 'Go further'],
+    make: d => {
+      const block = passageBlock(p);
+      if (d === 1) return [...block, ...verses.map(v => verseFill(v, pool, true))];
+      if (d === 2) return shuffle([...verses.map(v => verseFill(v, pool, true)), ...verses.map(v => verseFinish(v, pool)), verseRef(verses[0], pool), ...extra()]);
+      return [...block, ...shuffle([...verses.map(v => verseFinish(v, pool)), ...verses.map(v => verseRef(v, pool)), ...extra()])];
+    },
+  };
+}
+const G3_ALL = [...G3, ...G3_MORE], G3_V = [...G3_VERSES, ...G3_MORE_VERSES];
+const G3_ORDER = ['creation', 'fall', 'flood', 'babel', 'abraham', 'provide', 'israel', 'joseph', 'slavery', 'bush', 'plagues', 'redsea3', 'sinai', 'tabernacle', 'spies3', 'jericho',
+  'gideon3', 'samson', 'ruth3', 'samuel3', 'saul3', 'david', 'davidking', 'solomon3', 'divided', 'carmel3', 'elisha', 'isaiah6', 'jonah3', 'josiah', 'jeremiah3', 'furnace3', 'daniel3',
+  'esther3', 'return', 'nehemiah3'];
+const g3Extra = (i: number) => () => i % 3 === 0 ? [whichFirst(), ...facts(G3_FACTS, 1)] : i % 3 === 1 ? [bookNext(OT), bookDivision()] : [timelineTiles(), bookBefore(OT)];
+export const G3_WEEKS: Week[] = G3_ORDER.map((id, i) => passageWeek(G3_ALL.find(p => p.id === id)!, [G3_V[i]], G3_V, g3Extra(i)));
