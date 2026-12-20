@@ -7,12 +7,12 @@ import * as SMS from 'expo-sms';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { SUBJECTS, SubjectId, gradeName } from './types';
-import type { Child, Settings } from './profile';
+import type { Child, JournalEntry, Settings } from './profile';
 import { SKILL, Skill } from '../skills/library';
 import { childSubjects } from '../paths/plan';
 
 export type SubjectReport = { subject: SubjectId; stations: number; stars: number; mastered: string[]; practice: string[] };
-export type Report = { child: string; grade: string; from: string; to: string; minutes: number; days: number; stations: number; subjects: SubjectReport[] };
+export type Report = { child: string; grade: string; from: string; to: string; minutes: number; days: number; stations: number; subjects: SubjectReport[]; journal?: JournalEntry[] };
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const nice = (s: string) => new Date(s + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -33,6 +33,7 @@ export function buildReport(child: Child, days = 7): Report {
     minutes: Math.round(logDays.reduce((t, [, v]) => t + v.minutes, 0)),
     days: logDays.filter(([, v]) => v.minutes > 0).length,
     stations: subjects.reduce((t, s) => t + s.stations, 0), subjects,
+    journal: (child.portfolio ?? []).filter(e => inRange(e.day)),
   };
 }
 
@@ -41,6 +42,7 @@ export function reportText(r: Report): string {
   for (const s of r.subjects.filter(s => s.stations || s.practice.length)) {
     lines.push(`${SUBJECTS[s.subject].name}: ${s.stations} stations${s.stars ? `, ${s.stars} stars on average` : ''}${s.mastered.length ? `. Mastered: ${s.mastered.join(', ')}` : ''}${s.practice.length ? `. Practicing: ${s.practice.join(', ')}` : ''}.`);
   }
+  if (r.journal?.length) lines.push(`Journal: ${r.journal.length} page${r.journal.length > 1 ? 's' : ''} written (see the PDF).`);
   return lines.join('\n');
 }
 
@@ -59,7 +61,19 @@ export function reportHTML(r: Report): string {
     <h1>${esc(r.child)}'s week in Lamplight</h1><div class="sub">${esc(r.grade)} · ${nice(r.from)} to ${nice(r.to)}</div>
     <div class="tiles"><div class="tile"><b>${r.minutes}</b>minutes learning</div><div class="tile"><b>${r.days}</b>days active</div><div class="tile"><b>${r.stations}</b>stations finished</div></div>
     <table><tr><th>Subject</th><th class="n">Stations</th><th class="n">Avg stars</th><th>Mastered this week</th><th>Practicing</th></tr>${rows}</table>
+    ${journalHTML(r)}
     <div class="foot">Made on your device by Lamplight. Stars: 3 = few or no mistakes, 2 = passed, 1 = needs more practice.</div></body></html>`;
+}
+
+/** Journal pages: typed text as text, handwriting redrawn as a picture. */
+function journalHTML(r: Report): string {
+  if (!r.journal?.length) return '';
+  const page = (e: JournalEntry) => {
+    const body = e.text ? `<p style="white-space:pre-wrap;font-size:14px;line-height:1.5">${esc(e.text)}</p>`
+      : e.ink?.length ? `<svg viewBox="0 0 ${e.w ?? 900} ${e.h ?? 500}" style="width:100%;max-height:300px;border:1px solid #eee;border-radius:8px">${e.ink.map(d => `<polyline points="${d}" fill="none" stroke="#5b3fa8" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}</svg>` : '';
+    return `<div style="page-break-inside:avoid;margin-top:16px"><div style="color:#6b6282;font-size:12px">${nice(e.day)} · ${esc(e.prompt)}</div>${body}</div>`;
+  };
+  return `<h2 style="font-size:18px;margin-top:28px">Journal</h2>${r.journal.map(page).join('')}`;
 }
 
 async function pdf(r: Report): Promise<string> {

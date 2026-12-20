@@ -68,7 +68,7 @@ export const SUBJECTS: Record<SubjectId, { name: string; emoji: string; color: s
   spelling: { name: 'Spelling', emoji: '✏️', color: '#2fa6d8' },
   language: { name: 'Language', emoji: '📝', color: '#e0713c' },
   math: { name: 'Math', emoji: '🔢', color: '#33b56f' },
-  writing: { name: 'Handwriting', emoji: '🖍️', color: '#d35fd0' },
+  writing: { name: 'Writing', emoji: '🖍️', color: '#d35fd0' },
   science: { name: 'Science', emoji: '🔬', color: '#16a5a0' },
   history: { name: 'Heritage', emoji: '🗺️', color: '#c9533f' },
 };

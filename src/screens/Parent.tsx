@@ -2,6 +2,7 @@
 // weekly reports, and settings.
 import React, { useMemo, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Svg, { Polyline } from 'react-native-svg';
 import { GRADES, Grade, SUBJECTS, SubjectId, gradeName, gradeShort } from '../core/types';
 import { WORLDS } from '../core/worlds';
 import { VOICES, say, setVoice } from '../core/voice';
@@ -218,7 +219,31 @@ function ChildReport({ child }: { child: Child }) {
         <Btn small kind="quiet" title="Text report" onPress={() => send(() => textReport(rep, settings.reports.phones))} />
         <Btn small kind="quiet" title="Save or print PDF" onPress={() => send(() => shareReport(rep))} />
       </Row>
+      <Journal child={child} />
     </Section>
+  );
+}
+/** The newest journal pages, as the child wrote them. */
+function Journal({ child }: { child: Child }) {
+  const s = useScale();
+  const [all, setAll] = useState(false);
+  const pages = [...(child.portfolio ?? [])].reverse().slice(0, all ? 60 : 3);
+  if (!pages.length) return <P soft>Journal pages {child.name} writes will appear here.</P>;
+  return (
+    <View style={{ gap: 12 * s }}>
+      <Text style={{ fontFamily: F.bubble, fontSize: 22 * s, color: G.ink }}>Journal</Text>
+      {pages.map(e => (
+        <View key={e.id} style={{ borderWidth: 2, borderColor: G.line, borderRadius: 16 * s, padding: 14 * s, gap: 8 * s }}>
+          <Text style={{ fontSize: 15 * s, color: G.soft }}>{e.day} · {e.prompt}</Text>
+          {e.text ? <Text style={{ fontSize: 19 * s, color: G.ink, lineHeight: 28 * s }}>{e.text}</Text> : (
+            <Svg width="100%" height={200 * s} viewBox={`0 0 ${e.w ?? 900} ${e.h ?? 500}`}>
+              {(e.ink ?? []).map((d, i) => <Polyline key={i} points={d} fill="none" stroke="#5b3fa8" strokeWidth={5} strokeLinecap="round" strokeLinejoin="round" />)}
+            </Svg>
+          )}
+        </View>
+      ))}
+      {(child.portfolio?.length ?? 0) > 3 && <Btn small kind="quiet" title={all ? 'Show fewer' : `Show all ${child.portfolio!.length} pages`} onPress={() => setAll(a => !a)} />}
+    </View>
   );
 }
 
