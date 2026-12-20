@@ -12,6 +12,7 @@ import { Frame } from '../ui/Frame';
 import { Btn3D, useScale } from '../ui/Kit';
 import { useWorld } from '../ui/worldArt';
 import { F } from '../ui/theme';
+import { VoiceStatus } from '../ui/VoiceStatus';
 import { nameLine } from '../play/Runner';
 
 export default function Home({ onSubject, onPlay, onPlace, onGrownups }: {
@@ -31,6 +32,7 @@ export default function Home({ onSubject, onPlay, onPlace, onGrownups }: {
   return (
     <Frame bg="home" guideSide="left">
       <View style={{ flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 14 * s, height: 86 * s }}>
+        <View style={{ flex: 1 }}><VoiceStatus ink={p.ink} /></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 * s, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingVertical: 8 * s, paddingHorizontal: 18 * s }}>
           <Text style={{ fontSize: 28 * s }}>{world.emoji}</Text>
           <Text style={{ fontFamily: F.bubble, fontSize: 28 * s, color: p.ink }}>{child.treasure} {world.treasure}</Text>

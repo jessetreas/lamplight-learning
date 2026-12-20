@@ -11,7 +11,7 @@ import * as Notifications from 'expo-notifications';
 import { SubjectId } from './src/core/types';
 import { addChild, getState, loadProfiles, logMinute, setSettings, useProfiles } from './src/core/profile';
 import { WORLDS } from './src/core/worlds';
-import { registerText, setVoice, stopVoice } from './src/core/voice';
+import { prepareVoices, registerText, setVoice, stopVoice } from './src/core/voice';
 import { stopListening } from './src/listen';
 import { LINES } from './src/data/more';
 import { stations } from './src/paths/stations';
@@ -58,7 +58,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const { child, children, settings } = useProfiles();
 
-  useEffect(() => { loadProfiles().then(() => { devPreview(setRoute); setReady(true); refreshAccess().catch(() => {}); }); }, []);
+  useEffect(() => { loadProfiles().then(() => { devPreview(setRoute); setReady(true); refreshAccess().catch(() => {}); prepareVoices(); }); }, []);
   useEffect(() => { if (child) setVoice(child.voice).catch(() => {}); }, [child?.id, child?.voice]);
   useEffect(() => {
     const t = setInterval(() => { if (AppState.currentState === 'active') logMinute(); }, 60000);

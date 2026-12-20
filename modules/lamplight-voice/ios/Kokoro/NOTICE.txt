@@ -1,0 +1,3 @@
+Kokoro voice code adapted from soniqo/speech-swift (Apache License 2.0, see LICENSE-speech-swift.txt).
+Model: hexgrad/Kokoro-82M (Apache 2.0), CoreML conversion aufklarer/Kokoro-82M-CoreML (Apache 2.0).
+Changes: English-only resources, local model loading, logging/error shims.

@@ -1,17 +1,16 @@
 // The narrator's voice.
 //
-// Every recording is named after the exact words it says (a short hash of the text), in a folder
-// per voice. So the app can say any sentence: if that sentence was recorded in the chosen voice, the
-// recording plays (saved on the device after the first time); if not, the device's own voice reads it.
-// Old content that used named keys ("hw_said") still works: registerText maps the key to its words.
+// The four voices run on the iPad itself (the Kokoro model, through the LamplightVoice native module),
+// so nothing is hosted anywhere and no system voice is used. The model is fetched once; after that
+// every sentence, children's names included, is spoken in the chosen voice and kept in the cache.
+// While the model is still downloading the app is quiet rather than falling back to a system voice.
+// The web preview (used only for checking screens) reads aloud with the browser's voice.
 import { Platform } from 'react-native';
 import { createAudioPlayer, setAudioModeAsync, AudioPlayer } from 'expo-audio';
 import * as Speech from 'expo-speech';
 import { File, Directory, Paths } from 'expo-file-system';
+import * as Native from '../../modules/lamplight-voice';
 import type { VoiceId } from './profile';
-
-/** Where the recordings live: <base>/<voice>/<hash>.mp3 and <base>/<voice>/manifest.json */
-export const VOICE_BASE = 'https://jessetreas.github.io/lamplight-voices/';
 
 export const VOICES: { id: VoiceId; name: string; about: string }[] = [
   { id: 'grace', name: 'Grace', about: 'Warm and gentle' },
@@ -19,12 +18,13 @@ export const VOICES: { id: VoiceId; name: string; about: string }[] = [
   { id: 'michael', name: 'Michael', about: 'Calm and steady' },
   { id: 'emma', name: 'Emma', about: 'Friendly British' },
 ];
+const MODEL_VOICE: Record<VoiceId, string> = { grace: 'af_heart', bella: 'af_bella', michael: 'am_michael', emma: 'bf_emma' } as any;
+const SPEED = 0.95;
 
 const TEXT: Record<string, string> = {};
 /** Old named lines ("hw_said") point at their words. */
 export function registerText(key: string, text: string) { TEXT[key] = text; }
 
-/** The same tidy-up and hash the recording script uses, so both sides name a line the same way. */
 export function normalize(text: string) { return text.replace(/\s+/g, ' ').trim(); }
 export function lineId(text: string) {
   const str = normalize(text);
@@ -36,49 +36,77 @@ export function lineId(text: string) {
 }
 
 let voice: VoiceId = 'grace';
-let have = new Set<string>();          // lines recorded in this voice (from its manifest)
 let dir: Directory | null = null;
 let player: AudioPlayer | null = null;
+
+// ---- the voice model: download once, then ready ----
+export type VoiceState = { phase: 'web' | 'missing' | 'downloading' | 'loading' | 'ready' | 'error'; done: number; total: number };
+let state: VoiceState = { phase: Platform.OS === 'web' ? 'web' : Native.available ? (Native.isDownloaded() ? 'loading' : 'missing') : 'missing', done: 0, total: Native.downloadSize() };
+const watchers = new Set<(s: VoiceState) => void>();
+const publish = (s: Partial<VoiceState>) => { state = { ...state, ...s }; watchers.forEach(f => { try { f(state); } catch {} }); };
+export const voiceState = () => state;
+export function watchVoice(fn: (s: VoiceState) => void) { watchers.add(fn); fn(state); return () => { watchers.delete(fn); }; }
+
+let preparing: Promise<void> | null = null;
+/** Fetch the voice model if needed and load it. Safe to call any number of times. */
+export function prepareVoices(): Promise<void> {
+  if (Platform.OS === 'web' || !Native.available) return Promise.resolve();
+  if (state.phase === 'ready') return Promise.resolve();
+  if (preparing) return preparing;
+  publish({ phase: Native.isDownloaded() ? 'loading' : 'downloading' });
+  const off = Native.onProgress((done, total) => publish({ done, total, phase: done >= total ? 'loading' : 'downloading' }));
+  preparing = Native.prepare()
+    .then(() => publish({ phase: 'ready', done: state.total, total: state.total }))
+    .catch(() => publish({ phase: 'error' }))
+    .finally(() => { off(); preparing = null; });
+  return preparing;
+}
 
 export async function steadyAudio() {
   try { await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true, shouldPlayInBackground: false, shouldRouteThroughEarpiece: false, interruptionMode: 'doNotMix' } as any); } catch {}
 }
 
-/** Pick the voice and load the list of what it has recorded. Safe to call again when the voice changes. */
+/** Pick the voice. Safe to call again when the voice changes. */
 export async function setVoice(v: VoiceId) {
   voice = v;
-  have = new Set();
+  rendering.clear();
   await steadyAudio();
   if (Platform.OS === 'web') return;
   try {
-    dir = new Directory(Paths.document, 'voice-' + v);
-    if (!dir.exists) dir.create();
+    dir = new Directory(Paths.cache, 'voice-' + v);
+    if (!dir.exists) dir.create({ intermediates: true, idempotent: true });
   } catch { dir = null; }
-  // the manifest is saved too, so the voice works offline after the first run
-  const local = dir ? new File(dir, 'manifest.json') : null;
-  try {
-    const r = await fetch(VOICE_BASE + v + '/manifest.json');
-    if (r.ok) { const txt = await r.text(); have = new Set(JSON.parse(txt)); try { local?.write(txt); } catch {} return; }
-  } catch {}
-  try { if (local?.exists) have = new Set(JSON.parse(await local.text())); } catch {}
+  prepareVoices();
 }
 
-const fileFor = (id: string) => (dir ? new File(dir, id + '.mp3') : null);
-const urlFor = (id: string) => VOICE_BASE + voice + '/' + id + '.mp3';
+const fileFor = (id: string) => (dir ? new File(dir, id + '.wav') : null);
 
-/** Save a batch of lines on the device ahead of time (for the child's grade), a few at a time. */
+// lines being made right now, so a line asked for twice is only made once
+const rendering = new Map<string, Promise<string | null>>();
+/** Make (or find) the recording of one sentence in the current voice. Resolves to its file uri, or null. */
+function render(text: string): Promise<string | null> {
+  const id = lineId(text);
+  const f = fileFor(id);
+  if (!f) return Promise.resolve(null);
+  try { if (f.exists) return Promise.resolve(f.uri); } catch {}
+  if (state.phase !== 'ready') return Promise.resolve(null);
+  const key = voice + ':' + id;
+  const had = rendering.get(key);
+  if (had) return had;
+  const p = Native.synthesize(text, MODEL_VOICE[voice] ?? 'af_heart', f.uri, SPEED)
+    .then(() => f.uri as string)
+    .catch(() => null)
+    .finally(() => { rendering.delete(key); });
+  rendering.set(key, p);
+  return p;
+}
+
+/** Make a batch of lines ahead of time, one after another (the model handles one line at a time anyway). */
 export async function prefetch(texts: string[], onProgress?: (done: number, total: number) => void) {
-  if (!dir) return;
-  const ids = [...new Set(texts.map(lineId))].filter(id => have.has(id) && !fileFor(id)?.exists);
-  let i = 0, done = 0;
-  const worker = async () => {
-    while (i < ids.length) {
-      const id = ids[i++];
-      try { await File.downloadFileAsync(urlFor(id), fileFor(id)!); } catch {}
-      onProgress?.(++done, ids.length);
-    }
-  };
-  await Promise.all(Array.from({ length: 6 }, worker));
+  if (Platform.OS === 'web') return;
+  const list = [...new Set(texts.map(t => normalize(wordsFor(t))).filter(Boolean))];
+  let done = 0;
+  for (const t of list) { await render(t); onProgress?.(++done, list.length); }
 }
 
 let token = 0, chain = 0;
@@ -90,7 +118,7 @@ export function stopVoice() { chain++; halt(); }
 
 function speakDevice(text: string, my: number) {
   return new Promise<void>(res => {
-    if (!text || my !== token) return res();
+    if (!text || my !== token || Platform.OS !== 'web') return res();
     waiting.push(res);
     Speech.speak(text, { language: voice === 'emma' ? 'en-GB' : 'en-US', rate: 0.9, onDone: () => res(), onStopped: () => res(), onError: () => res() });
     setTimeout(res, Math.min(20000, 1500 + text.length * 90));
@@ -100,21 +128,14 @@ function speakDevice(text: string, my: number) {
 /** Turn a key or a sentence into the words to say. */
 const wordsFor = (keyOrText: string) => TEXT[keyOrText] ?? keyOrText;
 
-function playOne(keyOrText: string): Promise<void> {
-  halt();
-  const my = token;
-  const text = normalize(wordsFor(keyOrText));
-  if (!text) return Promise.resolve();
-  const id = lineId(text);
-  if (!have.has(id) || Platform.OS === 'web') return speakDevice(text, my);
-  const f = fileFor(id);
-  const src = f?.exists ? f.uri : urlFor(id);
+function playFile(uri: string, my: number): Promise<void> {
   return new Promise<void>(res => {
+    if (my !== token) return res();
     let finished = false, timed = false, sub: any;
     const end = () => { if (!finished) { finished = true; sub?.remove?.(); waiting = waiting.filter(x => x !== end); res(); } };
     waiting.push(end);
     try {
-      const p = createAudioPlayer(src);
+      const p = createAudioPlayer(uri);
       player = p;
       try { p.volume = 1; } catch {}
       sub = p.addListener('playbackStatusUpdate', (st: any) => {
@@ -127,17 +148,22 @@ function playOne(keyOrText: string): Promise<void> {
         }
       });
       p.play();
-      // not saved yet and offline: use the device voice
-      setTimeout(() => {
-        if (finished) return;
-        const st: any = p.currentStatus;
-        if (!st || (!st.playing && (st.currentTime ?? 0) === 0)) { sub?.remove?.(); finished = true; waiting = waiting.filter(x => x !== end); speakDevice(text, my).then(res); }
-      }, 2500);
       setTimeout(end, 40000);
-      // keep it for next time
-      if (f && !f.exists) File.downloadFileAsync(urlFor(id), f).catch(() => {});
-    } catch { speakDevice(text, my).then(res); }
+    } catch { end(); }
   });
+}
+
+async function playOne(keyOrText: string, next?: string): Promise<void> {
+  halt();
+  const my = token;
+  const text = normalize(wordsFor(keyOrText));
+  if (!text) return;
+  if (Platform.OS === 'web') return speakDevice(text, my);
+  const uri = await render(text);
+  // start making the next line while this one plays
+  if (next) { const n = normalize(wordsFor(next)); if (n) render(n); }
+  if (!uri || my !== token) return;
+  await playFile(uri, my);
 }
 
 /** Say one thing (a sentence, or an old named key). Anything newer cancels it. */
@@ -145,9 +171,7 @@ export function say(keyOrText: string) { chain++; return playOne(keyOrText); }
 /** Say several things back to back. */
 export async function sayAll(parts: string[]) {
   const my = ++chain;
-  for (const k of parts) { if (my !== chain) return; await playOne(k); }
+  for (let i = 0; i < parts.length; i++) { if (my !== chain) return; await playOne(parts[i], parts[i + 1]); }
 }
-/** Is this sentence recorded in the current voice? */
-export const isRecorded = (keyOrText: string) => have.has(lineId(wordsFor(keyOrText)));
 /** Every sentence the app knows by key, for the recording script. */
 export const allRegistered = () => ({ ...TEXT });

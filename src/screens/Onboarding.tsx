@@ -5,6 +5,7 @@ import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { GRADES, Grade, SUBJECTS, SubjectId, gradeName } from '../core/types';
 import { WORLDS, WorldId, worldById } from '../core/worlds';
 import { VOICES, say, setVoice } from '../core/voice';
+import { VoiceStatus } from '../ui/VoiceStatus';
 import { PacingId, PathId, Plan, SubjectPlan, VoiceId, addChild, getState, setSettings } from '../core/profile';
 import { PACING_OPTIONS } from '../paths/pacing';
 import { SUBJECT_ORDER } from '../curriculum';
@@ -130,6 +131,7 @@ export default function Onboarding({ onDone, addingChild }: { onDone: () => void
     <Sheet width={760}>
       <H>Choose a voice</H>
       <P soft>Tap one to hear it. This voice reads every lesson.</P>
+      <VoiceStatus />
       {VOICES.map(v => (
         <Option key={v.id} title={v.name} detail={v.about} selected={voice === v.id}
           onPress={async () => { setV(v.id); await setVoice(v.id); say(SAMPLE(name.trim())); }} />
