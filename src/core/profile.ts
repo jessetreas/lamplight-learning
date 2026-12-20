@@ -1,10 +1,31 @@
 // Children on this device, their settings, and their progress. Saved on the device only.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useState } from 'react';
-import type { Grade } from './types';
+import type { Grade, SubjectId } from './types';
 import type { WorldId } from './worlds';
 
 export type VoiceId = 'grace' | 'bella' | 'michael' | 'emma';
+
+/** How a child's year is built. */
+export type PathId = 'comprehensive' | 'companion' | 'homeschool' | 'adaptive' | 'supplemental';
+/** School Companion pacing styles (built from research into how Christian schools pace each subject). */
+export type PacingId = 'standard' | 'accelerated' | 'mastery' | 'spiral' | 'gentle';
+export type SubjectPlan = {
+  on: boolean;
+  /** grade for this subject when it differs from the child's grade (homeschool, adaptive) */
+  grade?: Grade;
+  /** which pacing to follow (school companion) */
+  pacing?: PacingId;
+  /** the school's current week, so the app matches the class (school companion) */
+  startWeek?: number;
+  /** skills the parent skipped (homeschool) */
+  skip?: string[];
+  /** skills the parent moved, in their new order (homeschool) */
+  order?: string[];
+  /** where the placement check put the child: index into the subject's whole K-5 skill list (adaptive) */
+  placedAt?: number;
+};
+export type Plan = { path: PathId; subjects: Partial<Record<SubjectId, SubjectPlan>>; daysPerWeek: 3 | 4 | 5 };
 
 export type LevelResult = { stars: number; best: number; plays: number; last: string };
 export type Child = {
@@ -14,6 +35,7 @@ export type Child = {
   world: WorldId;
   voice: VoiceId;
   created: string;
+  plan: Plan;
   /** level id -> result */
   levels: Record<string, LevelResult>;
   treasure: number;
@@ -29,12 +51,16 @@ export type Settings = {
   /** grown-up mode for the read-aloud check: grown-up taps right/wrong instead of the microphone */
   grownupCheck: boolean;
   dev: boolean;
+  /** weekly parent report: who gets it and when */
+  reports: { emails: string[]; phones: string[]; weekday: number; on: boolean; lastSent?: string };
+  /** onboarding finished */
+  setup: boolean;
 };
 
 type State = { children: Child[]; active: string | null; settings: Settings };
 
 const KEY = 'lamplight.v1';
-let state: State = { children: [], active: null, settings: { unlocked: false, grownupCheck: false, dev: false } };
+let state: State = { children: [], active: null, settings: { unlocked: false, grownupCheck: false, dev: false, reports: { emails: [], phones: [], weekday: 5, on: false }, setup: false } };
 let subs: (() => void)[] = [];
 const emit = () => subs.forEach(f => f());
 let saveTimer: any = null;
@@ -43,8 +69,9 @@ const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => Async
 export async function loadProfiles() {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    if (raw) state = { ...state, ...JSON.parse(raw) };
+    if (raw) { const s = JSON.parse(raw); state = { ...state, ...s, settings: { ...state.settings, ...s.settings } }; }
   } catch {}
+  state = { ...state, children: state.children.map(c => ({ ...c, plan: c.plan ?? { path: 'comprehensive', subjects: {}, daysPerWeek: 5 } })) };
   emit();
 }
 

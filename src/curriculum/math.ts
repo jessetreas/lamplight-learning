@@ -3,6 +3,7 @@
 // fractions and decimals), and every problem is made fresh each time a level is played.
 import { Course, Grade, Item, Visual, mc, mcNum, one, pick, rnd, shuffle } from '../core/types';
 import { Day, Week, genWeek, yearCourse } from './year';
+import { F } from '../core/faith';
 
 const N = (n: number) => String(n);
 const many = (n: number, f: (i: number) => Item): Item[] => Array.from({ length: n }, (_, i) => f(i));
@@ -17,7 +18,7 @@ function addStory(a: number, b: number): string {
   const n = nm();
   return one([
     `${n} had ${a} crayons. A friend gave ${n} ${b} more. How many crayons does ${n} have now?`,
-    `There were ${a} children at Sunday school. Then ${b} more came. How many children are there now?`,
+    `There were ${a} children at ${F('Sunday school', 'the library')}. Then ${b} more came. How many children are there now?`,
     `${n} picked ${a} apples and then ${b} more apples. How many apples did ${n} pick in all?`,
     `The choir has ${a} boys and ${b} girls. How many children are in the choir?`,
     `${n} put ${a} cans in the food drive box. Then ${n} added ${b} more. How many cans are in the box?`,
@@ -29,15 +30,15 @@ function subStory(a: number, b: number): string {
     `${n} had ${a} stickers and gave ${b} away. How many stickers are left?`,
     `There were ${a} cookies on the plate. The children ate ${b}. How many cookies are left?`,
     `${a} birds sat on a fence. ${b} flew away. How many birds are still on the fence?`,
-    `The class made ${a} cards for the nursing home. They have handed out ${b}. How many are left to give?`,
+    `The class made ${a} cards for ${F('the church shut-ins', 'the nursing home')}. They have handed out ${b}. How many are left to give?`,
   ]);
 }
 function mulStory(a: number, b: number): string {
   const n = nm();
   return one([
-    `There are ${a} tables at the church picnic. Each table has ${b} chairs. How many chairs are there?`,
+    `There are ${a} tables at the ${F('church', 'park')} picnic. Each table has ${b} chairs. How many chairs are there?`,
     `${n} has ${a} bags with ${b} marbles in each bag. How many marbles does ${n} have?`,
-    `A missionary packed ${a} boxes with ${b} Bibles in each box. How many Bibles did she pack?`,
+    F(`A missionary packed ${a} boxes with ${b} Bibles in each box. How many Bibles did she pack?`, `A librarian packed ${a} boxes with ${b} books in each box. How many books did she pack?`),
     `There are ${a} rows of flowers with ${b} flowers in each row. How many flowers are there?`,
   ]);
 }
@@ -264,12 +265,12 @@ const dayWeek = (): Item => one([
   () => { const i = rnd(0, 5); return mc(`What day comes after ${DAYS[i]}?`, DAYS[i + 1], pick(DAYS.filter((_, j) => j !== i + 1), 2)); },
   () => { const i = rnd(1, 6); return mc(`What day comes before ${DAYS[i]}?`, DAYS[i - 1], pick(DAYS.filter((_, j) => j !== i - 1), 2)); },
   () => mc('How many days are in a week?', '7', ['5', '10', '12']),
-  () => mc('What day do many families go to church?', 'Sunday', ['Tuesday', 'Thursday']),
+  () => F('x', 'y') === 'x' ? mc('What day do many families go to church?', 'Sunday', ['Tuesday', 'Thursday']) : mc('What day comes after Saturday?', 'Sunday', ['Friday', 'Monday']),
 ])();
 const monthQ = (): Item => one([
   () => { const i = rnd(0, 10); return mc(`What month comes after ${MONTHS[i]}?`, MONTHS[i + 1], pick(MONTHS.filter((_, j) => j !== i + 1), 2)); },
   () => mc('How many months are in a year?', '12', ['7', '10', '30']),
-  () => mc('In what month do we celebrate Christmas?', 'December', ['July', 'March']),
+  () => F('x', 'y') === 'x' ? mc('In what month do we celebrate Christmas?', 'December', ['July', 'March']) : mc('In what month is New Year\'s Day?', 'January', ['July', 'March']),
   () => { const i = rnd(0, 11); return num(`${MONTHS[i]} is month number what?`, i + 1); },
 ])();
 const longer = (): Item => { const a = rnd(2, 9); let b = rnd(2, 9); while (b === a) b = rnd(2, 9); const bigger = Math.random() < 0.5; return mc(`The red ribbon is ${a} blocks long. The blue ribbon is ${b} blocks long. Which is ${bigger ? 'longer' : 'shorter'}?`, (bigger ? a > b : a < b) ? 'red' : 'blue', [(bigger ? a > b : a < b) ? 'blue' : 'red'], { visual: { v: 'emoji', items: [...Array(a).fill('🟥'), '  ', ...Array(b).fill('🟦')], size: 34 } }); };

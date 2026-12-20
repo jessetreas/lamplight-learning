@@ -5,7 +5,7 @@ import { Course, Grade, Item, Level, SubjectId, Unit, shuffle } from '../core/ty
 
 export type Day = 1 | 2 | 3;
 /** One week of a course. make(day) builds that day's items; day 1 is the gentlest. */
-export type Week = { title: string; make: (day: Day) => Item[]; days?: [string, string, string] };
+export type Week = { title: string; make: (day: Day) => Item[]; days?: [string, string, string]; id?: string; tags?: string[] };
 
 export const WEEKS = 36;
 export const QUARTER_NAMES = ['1st Quarter', '2nd Quarter', '3rd Quarter', '4th Quarter'];
@@ -35,7 +35,7 @@ export function yearCourse(subject: SubjectId, grade: Grade, title: string, pref
     levels: weeks.slice(qi * 9, qi * 9 + 9).flatMap((w, wi) => {
       const i = qi * 9 + wi, n = i + 1;
       const names = w.days ?? [w.title, w.title, w.title];
-      const lv = (d: number, t: string, make: () => Item[]): Level => ({ id: `${prefix}w${n}d${d}`, title: t, make, week: n, day: d } as Level);
+      const lv = (d: number, t: string, make: () => Item[]): Level => ({ id: w.id ? `${w.id}:d${d}` : `${prefix}w${n}d${d}`, title: t, make, week: n, day: d } as Level);
       return [
         lv(1, names[0], () => w.make(1)),
         lv(2, names[1], () => w.make(2)),

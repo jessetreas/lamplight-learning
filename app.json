@@ -42,7 +42,9 @@
           "microphonePermission": "Lamplight listens when your child reads a word out loud, so it can tell them if they got it right. Nothing is recorded or sent anywhere.",
           "speechRecognitionPermission": "Lamplight checks the words your child reads out loud, right on this device."
         }
-      ]
+      ],
+      "expo-sharing",
+      "expo-mail-composer"
     ],
     "backgroundColor": "#ffd6e8",
     "splash": {
