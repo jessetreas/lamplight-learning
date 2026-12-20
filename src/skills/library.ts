@@ -4,6 +4,8 @@ import { Grade, GRADES, SubjectId } from '../core/types';
 import { Week } from '../curriculum/year';
 import { MATH_WEEKS } from '../curriculum/math';
 import { BIBLE_WEEKS } from '../curriculum/bible';
+import { PHONICS_WEEKS } from '../curriculum/phonics';
+import { SPELLING_WEEKS } from '../curriculum/spelling';
 
 export type Skill = {
   id: string;
@@ -57,6 +59,8 @@ const tagsFor = (subject: SubjectId, w: Week): string[] => {
 const SOURCES: Partial<Record<SubjectId, Partial<Record<Grade, Week[]>>>> = {
   math: MATH_WEEKS,
   bible: BIBLE_WEEKS,
+  phonics: PHONICS_WEEKS,
+  spelling: SPELLING_WEEKS,
 };
 
 export const SKILLS: Skill[] = [];

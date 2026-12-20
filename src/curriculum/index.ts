@@ -2,14 +2,20 @@
 import { Course, GRADES, Grade, SubjectId } from '../core/types';
 import { mathCourse } from './math';
 import { bibleCourse } from './bible';
+import { phonicsCourse, PHONICS_WEEKS } from './phonics';
+import { spellingCourse, SPELLING_WEEKS } from './spelling';
 
 const BUILDERS: Partial<Record<SubjectId, (g: Grade) => Course>> = {
   bible: bibleCourse,
   math: mathCourse,
+  phonics: phonicsCourse,
+  spelling: spellingCourse,
 };
 const cache = new Map<string, Course>();
 export function courseFor(subject: SubjectId, grade: Grade): Course | null {
   const b = BUILDERS[subject]; if (!b) return null;
+  if (subject === 'phonics' && !PHONICS_WEEKS[grade]) return null;
+  if (subject === 'spelling' && !SPELLING_WEEKS[grade]) return null;
   const key = subject + grade;
   if (!cache.has(key)) cache.set(key, b(grade));
   return cache.get(key)!;
