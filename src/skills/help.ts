@@ -173,11 +173,13 @@ export function helpLevel(child: Child, levelId: string): Level | undefined {
     id: helpId(s.id), title: `${way.title}: ${s.title}`,
     make: () => {
       const day1 = easy();
+      // passage skills keep the passage with its questions; other skills practice loose items
+      const prac = (list: Item[]) => (plain(list).length ? plain(list) : list.filter(i => i.k !== 'story'));
       let out: Item[];
-      if (way.id === 'show') out = [teachFor(s, day1), ...plain(day1).slice(0, 4)];
-      else if (way.id === 'picture') out = [...day1.filter(i => i.k === 'passage' || i.k === 'story').slice(0, 1), ...plain(easy()).slice(0, 6).map(asPicture)];
-      else if (way.id === 'steps') out = [...(prev ? plain(prev.week.make(1)).slice(0, 4) : []), teachFor(s, day1), ...plain(day1).slice(0, 3)];
-      else out = [teachFor(s, day1), ...shuffle(plain(day1)).slice(0, 4)];
+      if (way.id === 'show') out = [teachFor(s, day1), ...prac(day1).slice(0, 5)];
+      else if (way.id === 'picture') out = plain(day1).length ? [...day1.filter(i => i.k === 'story').slice(0, 1), ...plain(easy()).slice(0, 6).map(asPicture)] : prac(day1);
+      else if (way.id === 'steps') out = [...(prev && plain(prev.week.make(1)).length ? plain(prev.week.make(1)).slice(0, 4) : []), teachFor(s, day1), ...prac(day1).slice(0, 5)];
+      else out = [teachFor(s, day1), ...(plain(day1).length ? shuffle(plain(day1)).slice(0, 4) : prac(day1))];
       if (!out.some(i => i.k !== 'teach')) out.push(...day1.slice(0, 4));
       return out;
     },
