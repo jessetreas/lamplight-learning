@@ -56,7 +56,7 @@ for (const c of ALL_COURSES) {
           if (it.cursive ? !cursiveSupports(it.text) : [...it.text].some(ch => ch !== ' ' && !glyph(ch))) bad(c, lv.id, 'writing has a letter with no strokes', it);
           // print: one cell per letter must fit the lines; long sentences belong in cursive or the journal
           if (!it.cursive && it.text.length > 14) bad(c, lv.id, 'print line too long to write', it.text);
-          if (it.cursive && it.text.length > 26) bad(c, lv.id, 'cursive line too long to write', it.text);
+          if (it.cursive && it.text.length > 16) bad(c, lv.id, 'cursive line too long to write', it.text);
           if (it.mode === 'free' && !it.cursive && /[^A-Za-z0-9 ]/.test(it.text)) bad(c, lv.id, 'free print with marks', it.text);
         } else if (it.k === 'journal') {
           if (!it.prompt.trim() || !it.say.trim()) bad(c, lv.id, 'empty journal prompt', it);

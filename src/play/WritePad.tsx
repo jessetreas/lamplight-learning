@@ -14,22 +14,36 @@ import { cursiveOk, cursiveWord } from '../draw/cursive';
 import { Pt, Stroke } from '../draw/recognize';
 import { say, sayAll } from '../core/voice';
 import { activeChild } from '../core/profile';
-import { InkPath, InkTip, PEN_LINE, TIP_TEXT, inkSize, useInk } from '../ink/Ink';
+import { InkPath, InkTip, PEN_LINE, TIP_TEXT, inkSize, penOn, useInk } from '../ink/Ink';
 import { Hint } from '../screens/common';
 
 export type WriteItem = Extract<Item, { k: 'write' }>;
-type Cell = { ch: string; x0: number; x1: number; map: (p: Pt) => Pt };
+type Cell = { ch: string; x0: number; x1: number; map: (p: Pt) => Pt; top?: number };
 const toPath = (st: Stroke) => st.length === 1 ? `M${st[0].x} ${st[0].y} L${st[0].x + 0.5} ${st[0].y + 0.5}` : 'M' + st.map(p => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`).join(' L');
 
 /** Lay one line of print or cursive out on the writing lines. */
 export function layoutLine(it: WriteItem, w: number, h: number, pen: boolean) {
   const grade = activeChild()?.grade ?? 0;
   if (it.cursive) {
-    const cw = cursiveWord(it.text);
-    const U = Math.min(h * 0.46, (w * 0.9) / cw.w, pen ? PEN_LINE[grade] * 0.95 : Infinity);
-    const top = h * 0.3 + (h * 0.5 - U) * 0.3;
-    const left = (w - cw.w * U) / 2 - cw.x * U;
-    return { U, top, cells: [{ ch: it.text, x0: 0, x1: w, map: (p: Pt) => ({ x: left + p.x * U, y: top + p.y * U }) }] as Cell[] };
+    // phrases break onto two lines so letters stay big enough to form well
+    const target = Math.min(h * 0.3, pen ? PEN_LINE[grade] * 0.95 : Infinity);
+    const maxUnits = (w * 0.86) / target;
+    const words = it.text.split(' ');
+    const lines: string[] = [];
+    for (const wd of words) {
+      const cur = lines[lines.length - 1];
+      if (cur && lines.length && cursiveWord(cur + ' ' + wd).w <= maxUnits) lines[lines.length - 1] = cur + ' ' + wd;
+      else if (cur === undefined || lines.length < 2) lines.push(wd);
+      else lines[lines.length - 1] = cur + ' ' + wd;
+    }
+    const widest = Math.max(...lines.map(l => cursiveWord(l).w));
+    const U = Math.min(target, (w * 0.86) / widest, (h * 0.78) / (lines.length * 1.75));
+    const top0 = h * 0.24 + (h * 0.7 - lines.length * 1.75 * U) * 0.3;
+    const cells: Cell[] = lines.map((ln, i) => {
+      const cw = cursiveWord(ln), top = top0 + i * 1.75 * U, left = w * 0.09 - cw.x * U;
+      return { ch: ln, x0: 0, x1: w, map: (p: Pt) => ({ x: left + p.x * U, y: top + p.y * U }), top } as Cell;
+    });
+    return { U, top: top0, cells };
   }
   const chars = it.text.split('');
   const units = chars.map(c => (c === ' ' ? 0.45 : Math.max(glyphBox(c).w, 0.32) + 0.38));
@@ -57,7 +71,10 @@ export default function WritePad({ it, onRight, onWrong, miss, got }: { it: Writ
   const [busy, setBusy] = useState(false);
   const onTip = (t: InkTip) => { setHint(t === 'light' ? 'Light touch, like a feather.' : 'Pinch, rest, and tip it back.'); say(TIP_TEXT[t]); };
   const ink = useInk({ enabled: !busy && !got, onStroke: st => setStrokes(c => [...c, st]), onTip });
-  const layout = useMemo(() => (size.w ? layoutLine(it, size.w, size.h, ink.pen) : null), [size, it, ink.pen]);
+  // the lines change size for a pencil only between items, never under a word being written
+  const [penLines, setPenLines] = useState(ink.pen);
+  useEffect(() => { setPenLines(penOn()); }, [it]);
+  const layout = useMemo(() => (size.w ? layoutLine(it, size.w, size.h, penLines) : null), [size, it, penLines]);
   const guideOf = (ch: string) => (it.cursive ? cursiveWord(ch).strokes : glyph(ch));
 
   useEffect(() => {
@@ -67,7 +84,13 @@ export default function WritePad({ it, onRight, onWrong, miss, got }: { it: Writ
   }, [it]);
 
   const cellOf = (st: Stroke) => {
-    if (!layout || it.cursive) return 0;
+    if (!layout) return 0;
+    if (it.cursive) {
+      const cy = st.reduce((t, q) => t + q.y, 0) / st.length;
+      let bi = 0, bd = Infinity;
+      layout.cells.forEach((c, i) => { const d = Math.abs((c.top ?? layout.top) + layout.U * 0.6 - cy); if (d < bd) { bd = d; bi = i; } });
+      return bi;
+    }
     const cx = st.reduce((t, q) => t + q.x, 0) / st.length;
     let best = 0, bd = Infinity;
     layout.cells.forEach((c, i) => { const d = Math.abs((c.x0 + c.x1) / 2 - cx); if (d < bd) { bd = d; best = i; } });
@@ -107,26 +130,30 @@ export default function WritePad({ it, onRight, onWrong, miss, got }: { it: Writ
             {layout && (
               <Svg width="100%" height="100%" style={{ position: 'absolute', left: 0, top: 0 }}>
                 {/* writing lines: top, dashed middle, base, and a faint line below for tails */}
-                <Line x1={0} x2={size.w} y1={layout.top} y2={layout.top} stroke="#9ec9ff" strokeWidth={3} />
-                <Line x1={0} x2={size.w} y1={layout.top + layout.U * 0.5} y2={layout.top + layout.U * 0.5} stroke="#9ec9ff" strokeWidth={3} strokeDasharray="14 12" />
-                <Line x1={0} x2={size.w} y1={layout.top + layout.U} y2={layout.top + layout.U} stroke="#ff8fb8" strokeWidth={4} />
-                <Line x1={0} x2={size.w} y1={layout.top + layout.U * 1.45} y2={layout.top + layout.U * 1.45} stroke="#e6ddf0" strokeWidth={2} />
+                {(it.cursive ? layout.cells.map(c => c.top ?? layout.top) : [layout.top]).map((t0, li) => (
+                  <React.Fragment key={'ln' + li}>
+                    <Line x1={0} x2={size.w} y1={t0} y2={t0} stroke="#9ec9ff" strokeWidth={3} />
+                    <Line x1={0} x2={size.w} y1={t0 + layout.U * 0.5} y2={t0 + layout.U * 0.5} stroke="#9ec9ff" strokeWidth={3} strokeDasharray="14 12" />
+                    <Line x1={0} x2={size.w} y1={t0 + layout.U} y2={t0 + layout.U} stroke="#ff8fb8" strokeWidth={4} />
+                    <Line x1={0} x2={size.w} y1={t0 + layout.U * 1.45} y2={t0 + layout.U * 1.45} stroke="#e6ddf0" strokeWidth={2} />
+                  </React.Fragment>
+                ))}
                 {/* the model to copy, above the lines, when writing on her own */}
                 {it.mode === 'free' && it.show && (() => {
                   if (it.cursive) {
-                    const cw = cursiveWord(it.text), mU = Math.min(layout.top * 0.62, (size.w * 0.6) / cw.w), mx = (size.w - cw.w * mU) / 2 - cw.x * mU;
+                    const cw = cursiveWord(it.text), mU = Math.min(layout.top * 0.62, (size.w * 0.5) / cw.w), mx = 28 - cw.x * mU;
                     return cw.strokes.map((st, k) => <Path key={'m' + k} d={toPath(st.map(q => ({ x: mx + q.x * mU, y: 4 + q.y * mU * 0.7 })))} stroke={C.plum} strokeWidth={3} fill="none" strokeLinecap="round" strokeLinejoin="round" opacity={0.8} />);
                   }
-                  return <SvgText x={size.w / 2} y={layout.top * 0.7} fontSize={Math.min(layout.top * 0.6, 48)} fontFamily={F.read} fill={C.plum} textAnchor="middle" opacity={0.85}>{it.text}</SvgText>;
+                  return <SvgText x={28} y={layout.top * 0.7} fontSize={Math.min(layout.top * 0.6, 48)} fontFamily={F.read} fill={C.plum} textAnchor="start" opacity={0.85}>{it.text}</SvgText>;
                 })()}
                 {layout.cells.map((c, i) => (
                   <React.Fragment key={'c' + i}>
-                    {(badCells.includes(i) || got) && <Rect x={c.x0 + 4} y={layout.top - layout.U * 0.1} width={c.x1 - c.x0 - 8} height={layout.U * 1.6} rx={18} fill={got ? 'rgba(63,207,154,0.14)' : 'rgba(255,95,162,0.14)'} />}
+                    {(badCells.includes(i) || got) && <Rect x={c.x0 + 4} y={(c.top ?? layout.top) - layout.U * 0.1} width={c.x1 - c.x0 - 8} height={layout.U * 1.6} rx={18} fill={got ? 'rgba(63,207,154,0.14)' : 'rgba(255,95,162,0.14)'} />}
                     {it.mode !== 'free' && guideOf(c.ch).map((st, k) => {
                       const pts = st.map(c.map);
-                      return <Path key={k} d={toPath(pts.length > 1 ? pts : [pts[0], pts[0]])} stroke={C.lavender} strokeWidth={sw * 0.8} strokeDasharray={`${sw * 0.2} ${sw * 1.1}`} strokeLinecap="round" fill="none" opacity={it.mode === 'trace' ? 0.85 : 0.22} />;
+                      return <Path key={k} d={toPath(pts.length > 1 ? pts : [pts[0], pts[0]])} stroke={C.lavender} strokeWidth={sw * 0.8} strokeDasharray={`${sw * 0.2} ${sw * 1.1}`} strokeLinecap="round" fill="none" opacity={it.mode === 'trace' ? 0.85 : it.cursive ? 0.32 : 0.22} />;
                     })}
-                    {it.mode !== 'free' && guideOf(c.ch).map((st, k) => {
+                    {it.mode !== 'free' && guideOf(c.ch).slice(0, it.cursive ? 1 : undefined).map((st, k) => {
                       const q = c.map(st[0]);
                       return (
                         <React.Fragment key={'d' + k}>

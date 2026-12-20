@@ -12,7 +12,7 @@ import type { Item } from '../core/types';
 import { Stroke, pathLen } from '../draw/recognize';
 import { say, sayAll } from '../core/voice';
 import { activeChild, addJournal } from '../core/profile';
-import { InkPath, InkTip, PEN_LINE, TIP_TEXT, inkSize, useInk } from '../ink/Ink';
+import { InkPath, InkTip, PEN_LINE, TIP_TEXT, inkSize, penOn, useInk } from '../ink/Ink';
 import { Hint } from '../screens/common';
 
 type JournalItem = Extract<Item, { k: 'journal' }>;
@@ -33,11 +33,13 @@ export default function JournalPad({ it, onRight }: { it: JournalItem; onRight: 
   const ink = useInk({ enabled: !typing && !saved, onStroke: st => setStrokes(c => [...c, st]), onTip });
   const lines = it.lines ?? (grade < 2 ? 2 : grade < 4 ? 4 : 6);
   // line spacing: big for little ones, school-paper size with a pencil
+  const [penLines, setPenLines] = useState(ink.pen);
+  useEffect(() => { setPenLines(penOn()); }, [it]);
   const U = useMemo(() => {
     if (!size.h) return 0;
     const fit = (size.h - 40 * s) / (lines * 1.55);
-    return Math.min(fit, ink.pen ? PEN_LINE[grade] * 0.75 : 200);
-  }, [size, lines, ink.pen, grade]);
+    return Math.min(fit, penLines ? PEN_LINE[grade] * 0.75 : 200);
+  }, [size, lines, penLines, grade]);
   const minWords = it.minWords ?? [3, 5, 8, 15, 25, 40][grade];
 
   useEffect(() => { const t = setTimeout(() => sayAll([it.say]), 300); return () => clearTimeout(t); }, [it]);
@@ -62,12 +64,18 @@ export default function JournalPad({ it, onRight }: { it: JournalItem; onRight: 
   const iw = inkSize(U || 120, ink.pen) * 0.85;
   const top = 26 * s;
   return (
-    <View style={{ flex: 1, paddingLeft: 200 * s, paddingTop: 10 * s, paddingBottom: 6 * s, gap: 10 * s }}>
+    <View style={{ flex: 1, paddingLeft: 170 * s, paddingTop: 10 * s, paddingBottom: 6 * s, gap: 10 * s }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 * s, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 28 * s, paddingVertical: 12 * s, paddingHorizontal: 18 * s }}>
         <Btn3D onPress={() => say(it.say)} color="#fff" shade={p.soft} w={66 * s} h={62 * s} round><Speaker size={34 * s} color={p.deep} /></Btn3D>
         <View style={{ flex: 1 }}>
           <Text style={{ fontFamily: F.read, fontSize: 26 * s, lineHeight: 34 * s, color: p.ink }}>{it.prompt}</Text>
           {!!it.ideas?.length && <Text style={{ fontFamily: F.round, fontSize: 19 * s, color: '#8d80a8', marginTop: 4 * s }}>Ideas: {it.ideas.join(' · ')}</Text>}
+        </View>
+        <View style={{ flexDirection: 'row', gap: 10 * s, alignItems: 'center' }}>
+          {!typing && <Btn3D onPress={() => setStrokes(c => c.slice(0, -1))} color="#fff" shade="#d7b6e6" w={62 * s} h={62 * s} round disabled={!strokes.length || saved}><Undo size={30 * s} /></Btn3D>}
+          <Btn3D onPress={finish} color={enough ? C.gold : '#efe9f6'} shade={enough ? C.goldDeep : '#d7cfe4'} w={140 * s} h={62 * s} disabled={saved}>
+            <Text style={{ fontFamily: F.bubble, fontSize: 24 * s, color: enough ? '#fff' : '#a99bc4' }}>{saved ? 'Saved!' : 'I\'m done'}</Text>
+          </Btn3D>
         </View>
         {grade >= 2 && (
           <Pressable onPress={() => setTyping(t => !t)} style={{ paddingVertical: 10 * s, paddingHorizontal: 16 * s, borderRadius: 999, backgroundColor: typing ? p.main : '#f1ecf8' }}>
@@ -103,12 +111,6 @@ export default function JournalPad({ it, onRight }: { it: JournalItem; onRight: 
           </ink.Detector>
         )}
         <View style={{ position: 'absolute', left: 20 * s, bottom: 12 * s }}><Hint text={hint} /></View>
-        <View style={{ position: 'absolute', right: 18 * s, top: 14 * s, flexDirection: 'row', gap: 12 * s }}>
-          {!typing && <Btn3D onPress={() => setStrokes(c => c.slice(0, -1))} color="#fff" shade="#d7b6e6" w={74 * s} h={74 * s} round disabled={!strokes.length || saved}><Undo size={36 * s} /></Btn3D>}
-          <Btn3D onPress={finish} color={enough ? C.gold : '#efe9f6'} shade={enough ? C.goldDeep : '#d7cfe4'} w={150 * s} h={74 * s} disabled={saved}>
-            <Text style={{ fontFamily: F.bubble, fontSize: 24 * s, color: enough ? '#fff' : '#a99bc4' }}>{saved ? 'Saved!' : 'I\'m done'}</Text>
-          </Btn3D>
-        </View>
       </Card>
     </View>
   );

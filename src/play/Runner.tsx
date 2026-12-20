@@ -22,6 +22,8 @@ const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 export const PRAISE = ['Great job!', "That's right!", 'You got it!', 'Wonderful!', 'Way to go!', 'Excellent!', 'Super!', 'Nice work!'];
 export const TRY = ['Not quite. Try again!', 'Almost. Try once more!', 'Hmm, look again.'];
 const keyOf = (it: Item) => JSON.stringify(it).slice(0, 160);
+/** Web preview only: ?preview&item=N opens the station at item N, for checking screens. */
+const devItem = () => { try { const q = typeof window !== 'undefined' && (window as any).location ? new URLSearchParams((window as any).location.search) : null; return q?.has('preview') ? Number(q.get('item') ?? 0) : 0; } catch { return 0; } };
 /** The name as the voice says it on its own. */
 export const nameLine = (name: string) => name.trim() + '!';
 
@@ -56,7 +58,7 @@ export default function Runner({ courseId, level, title, onBack, onHome, check, 
   const posRef = useRef(0); posRef.current = pos;
   const it = items[pos];
 
-  useEffect(() => { setPos(0); setMistakes(0); setDone(null); setPassage(null); return () => stopVoice(); }, [round]);
+  useEffect(() => { setPos(round === 0 ? Math.min(devItem(), items.length - 1) : 0); setMistakes(0); setDone(null); setPassage(null); return () => stopVoice(); }, [round]);
   useEffect(() => {
     setMiss(0); setGot(false); setBusy(false);
     if (it?.k === 'passage') setPassage(it);

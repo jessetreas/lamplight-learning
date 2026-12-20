@@ -76,7 +76,9 @@ export function useInk({ enabled, onStroke, onTip }: Opts) {
       push({ x: e.x, y: e.y, p: pressureOf(e) });
       const sd = e.stylusData;
       if (e.pointerType === PointerType.STYLUS && sd) {
-        const st = stats.current; st.n++; st.press += sd.pressure || 0; st.alt += sd.altitudeAngle || 0;
+        // a stylus that cannot report its angle says exactly 90 degrees: leave those out of the grip check
+        const known = sd.altitudeAngle > 0 && Math.abs(sd.altitudeAngle - Math.PI / 2) > 0.002;
+        const st = stats.current; st.n++; st.press += sd.pressure || 0; st.alt += known ? sd.altitudeAngle : 0.8;
       }
     },
     onFinalize: () => {
