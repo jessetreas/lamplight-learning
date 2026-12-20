@@ -36,6 +36,17 @@ export const LOWER: Record<string, Stroke[]> = {
   x: [P(0.02, 0.5, 0.55, 1), P(0.55, 0.5, 0.02, 1)],
   y: [P(0.02, 0.5, 0.3, 0.95), P(0.6, 0.5, 0.15, 1.4)],
   z: [P(0.05, 0.5, 0.55, 0.5, 0.05, 1, 0.55, 1)],
+  '.': [dot(0.1, 0.97)],
+  ',': [P(0.12, 0.95, 0.06, 1.15)],
+  '?': [arc(0.25, 0.2, 0.2, 0.18, D, 2.4 * D, 12).concat(P(0.25, 0.62)), dot(0.25, 0.95)],
+  '!': [P(0.1, 0, 0.1, 0.7), dot(0.1, 0.95)],
+  "'": [P(0.1, 0, 0.08, 0.2)],
+  // pre-writing strokes for kindergarten (top line to base line)
+  '|': [P(0.1, 0, 0.1, 1)],
+  '-': [P(0, 0.5, 0.6, 0.5)],
+  '/': [P(0.6, 0, 0, 1)],
+  '\\': [P(0, 0, 0.6, 1)],
+  '+': [P(0.3, 0.2, 0.3, 0.8), P(0, 0.5, 0.6, 0.5)],
 };
 
 export const UPPER: Record<string, Stroke[]> = {
@@ -82,7 +93,7 @@ export function glyphBox(ch: string) {
 }
 
 const CLOUDS: Record<GlyphClass, { ch: string; c: ReturnType<typeof normCloud> }[]> = { lower: [], upper: [], digit: [] };
-for (const ch of Object.keys(LOWER)) CLOUDS.lower.push({ ch, c: normCloud(LOWER[ch]) });
+for (const ch of Object.keys(LOWER).filter(c => /^[a-z]$/.test(c))) CLOUDS.lower.push({ ch, c: normCloud(LOWER[ch]) });
 for (const ch of Object.keys(UPPER)) CLOUDS.upper.push({ ch, c: normCloud(UPPER[ch]) });
 for (const [d, s] of DIGIT_TEMPLATES) CLOUDS.digit.push({ ch: String(d), c: normCloud(s) });
 

@@ -6,7 +6,7 @@ import { BY_SUBJECT, Skill } from '../skills/library';
 
 export type Probe = { lo: number; hi: number; mid: number; round: number; passedMax: number };
 const PER_ROUND = 3;
-const usable = (it: Item) => it.k === 'choice' || it.k === 'number' || it.k === 'tiles';
+const usable = (it: Item) => it.k === 'choice' || it.k === 'number' || it.k === 'tiles' || it.k === 'write';
 
 export function startPlacement(subject: SubjectId, grade: Grade): Probe {
   const all = BY_SUBJECT[subject] ?? [];

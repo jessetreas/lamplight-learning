@@ -10,6 +10,7 @@ import { LANGUAGE_WEEKS } from '../curriculum/language';
 import { READING_WEEKS } from '../curriculum/reading';
 import { SCIENCE_WEEKS } from '../curriculum/science';
 import { HISTORY_WEEKS } from '../curriculum/history';
+import { WRITING_WEEKS } from '../curriculum/writing';
 
 export type Skill = {
   id: string;
@@ -69,6 +70,7 @@ const SOURCES: Partial<Record<SubjectId, Partial<Record<Grade, Week[]>>>> = {
   reading: READING_WEEKS,
   science: SCIENCE_WEEKS,
   history: HISTORY_WEEKS,
+  writing: WRITING_WEEKS,
 };
 
 export const SKILLS: Skill[] = [];

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { PanResponder, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
+import { InkPath, InkStroke, inkSize, useInk } from '../ink/Ink';
 import Svg, { Path } from 'react-native-svg';
 import { C, F } from '../ui/theme';
 import { Btn3D, Burst, Card, useScale } from '../ui/Kit';
@@ -20,16 +21,14 @@ export default function Draw({ level, title, onBack, onHome }: { courseId: strin
   const L = React.useMemo(() => ({ missions: level.make().map((i: any) => i.mission) as { steps: any[]; memory?: boolean }[] }), [round]);
   const [mi, setMi] = useState(0);        // mission index
   const [step, setStep] = useState(0);    // step inside mission
-  const [kept, setKept] = useState<{ d: string; c: string }[]>([]); // finished steps' ink
+  const [kept, setKept] = useState<{ pts: InkStroke; c: string }[]>([]); // finished steps' ink
   const [cur, setCur] = useState<{ pts: Stroke; c: string }[]>([]); // this step's strokes
-  const [live, setLive] = useState<Stroke>([]);
   const [ink, setInk] = useState(0);
   const [busy, setBusy] = useState(false);
   const [mistakes, setMistakes] = useState(0);
   const [fire, setFire] = useState(0);
   const [done, setDone] = useState<null | { stars: number; passed: boolean }>(null);
   const items = useRef<(Item | undefined)[]>([]);
-  const liveRef = useRef<Stroke>([]);
   const inkRef = useRef(0); inkRef.current = ink;
   const busyRef = useRef(false); busyRef.current = busy;
   const M = L.missions[mi];
@@ -41,23 +40,7 @@ export default function Draw({ level, title, onBack, onHome }: { courseId: strin
   const tell = (k: number) => (L.missions[k].memory ? sayAll(['d2_listen_all', ...L.missions[k].steps.map(x => x.voice)]) : say(L.missions[k].steps[0].voice));
   const replay = () => (memory ? sayAll(mission.map(x => x.voice)) : say(st.voice));
 
-  const pan = useRef(PanResponder.create({
-    onStartShouldSetPanResponder: () => !busyRef.current,
-    onMoveShouldSetPanResponder: () => !busyRef.current,
-    onPanResponderGrant: e => { liveRef.current = [{ x: e.nativeEvent.locationX, y: e.nativeEvent.locationY }]; setLive(liveRef.current); },
-    onPanResponderMove: e => {
-      const p = { x: e.nativeEvent.locationX, y: e.nativeEvent.locationY };
-      const l = liveRef.current[liveRef.current.length - 1];
-      if (!l || Math.hypot(p.x - l.x, p.y - l.y) > 2) { liveRef.current = [...liveRef.current, p]; setLive(liveRef.current); }
-    },
-    onPanResponderRelease: () => {
-      const pts = liveRef.current; liveRef.current = []; setLive([]);
-      if (pts.length > 1) setCur(c => [...c, { pts, c: INKS[inkRef.current] }]);
-    },
-    onPanResponderTerminationRequest: () => false,
-    // if iPadOS takes the touch away, drop the half-drawn line so the screen never stays stuck
-    onPanResponderTerminate: () => { liveRef.current = []; setLive([]); },
-  })).current;
+  const pen = useInk({ enabled: !busy, onStroke: pts => { if (pts.length > 1) setCur(c => [...c, { pts, c: INKS[inkRef.current] }]); } });
 
   const intro = useRef(true);
   useEffect(() => {
@@ -73,7 +56,7 @@ export default function Draw({ level, title, onBack, onHome }: { courseId: strin
     const v = judgeStep(st, cur.map(c => c.pts), items.current, { w: size.w, h: size.h, inks: cur.map(c => INKS.indexOf(c.c)) });
     if (v.ok) {
       items.current[step] = v.item;
-      setKept(k => [...k, ...cur.map(c => ({ d: toPath(c.pts), c: c.c }))]);
+      setKept(k => [...k, ...cur]);
       setCur([]);
       setFire(f => f + 1);
       if (step + 1 < mission.length) {
@@ -125,13 +108,15 @@ export default function Draw({ level, title, onBack, onHome }: { courseId: strin
           <View style={{ height: 190 * s }}><Guide cheer={fire} height={180} /></View>
         </View>
         <Card style={{ flex: 1, backgroundColor: '#fff', overflow: 'hidden' }}>
-          <View testID="canvas" style={{ flex: 1 }} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })} {...pan.panHandlers}>
+          <pen.Detector gesture={pen.gesture}>
+          <View testID="canvas" style={{ flex: 1 }} onLayout={e => setSize({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}>
             <Svg width="100%" height="100%" style={{ position: "absolute", left: 0, top: 0 }}>
-              {kept.map((k, i) => <Path key={'k' + i} d={k.d} stroke={k.c} strokeWidth={10 * s} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}
-              {cur.map((c, i) => <Path key={'c' + i} d={toPath(c.pts)} stroke={c.c} strokeWidth={10 * s} fill="none" strokeLinecap="round" strokeLinejoin="round" />)}
-              {live.length > 1 && <Path d={toPath(live)} stroke={INKS[ink]} strokeWidth={10 * s} fill="none" strokeLinecap="round" strokeLinejoin="round" />}
+              {kept.map((k, i) => <InkPath key={'k' + i} stroke={k.pts} size={inkSize(150 * s, pen.pen)} color={k.c} pen={pen.pen} />)}
+              {cur.map((c, i) => <InkPath key={'c' + i} stroke={c.pts} size={inkSize(150 * s, pen.pen)} color={c.c} pen={pen.pen} />)}
+              {pen.live.length > 1 && <InkPath stroke={pen.live} size={inkSize(150 * s, pen.pen)} color={INKS[ink]} pen={pen.pen} done={false} />}
             </Svg>
           </View>
+          </pen.Detector>
           <View style={{ position: 'absolute', left: 22 * s, bottom: 18 * s, flexDirection: 'row', gap: 12 * s }}>
             {INKS.map((c, i) => (
               <View key={c} onTouchEnd={() => setInk(i)} style={{ width: 54 * s, height: 54 * s, borderRadius: 27 * s, backgroundColor: c, borderWidth: 5 * s, borderColor: i === ink ? C.plum : '#fff' }} />

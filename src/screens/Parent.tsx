@@ -242,6 +242,15 @@ function SettingsTab({ onRedeem }: { onRedeem: () => void }) {
           <Toggle on={settings.grownupCheck} onChange={v => setSettings({ grownupCheck: v })} />
         </Row>
       </Section>
+      <Section title="Writing tool">
+        <P soft>With Apple Pencil, lines follow pressure like a real pencil, letters are sized like school paper for each grade, and a hand resting on the screen is ignored. Lamplight also gives gentle tips if your child presses too hard or grips the pencil in a fist.</P>
+        <Row wrap gap={10}>
+          {([['auto', 'Automatic'], ['pencil', 'Apple Pencil'], ['finger', 'Finger']] as const).map(([id, label]) => (
+            <Chip key={id} label={label} selected={(settings.tool ?? 'auto') === id} onPress={() => setSettings({ tool: id })} />
+          ))}
+        </Row>
+        <P soft>{(settings.tool ?? 'auto') === 'auto' ? (settings.penSeen ? 'A pencil has been used here, so pen mode is on.' : 'Pen mode turns on the first time a pencil touches the screen.') : ''}</P>
+      </Section>
       <Section title="Subscription">
         <P>{settings.unlocked ? 'Lamplight is unlocked. Thank you!' : 'Free trial lessons only. Subscribe to unlock the whole year in every subject.'}</P>
         <Row wrap gap={10}><Btn small title="Redeem a promo code" onPress={onRedeem} /></Row>

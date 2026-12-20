@@ -45,7 +45,10 @@ export type Child = {
   help?: Record<string, { tries: number; last: string; ways: string[] }>;
   /** day -> minutes played and levels finished */
   log: Record<string, { minutes: number; levels: number }>;
+  /** journal writing, newest last: typed text and/or handwriting (compact path strings in a w x h box) */
+  portfolio?: JournalEntry[];
 };
+export type JournalEntry = { id: string; day: string; prompt: string; subject: string; text?: string; ink?: string[]; w?: number; h?: number };
 
 export type Settings = {
   /** subscription is active, or unlocked by an offer code (Apple tells us either way) */
@@ -57,6 +60,10 @@ export type Settings = {
   reports: { emails: string[]; phones: string[]; weekday: number; on: boolean; lastSent?: string };
   /** onboarding finished */
   setup: boolean;
+  /** writing tool: auto turns pen mode on when a pencil is first used */
+  tool?: 'auto' | 'finger' | 'pencil';
+  /** a stylus has been used on this device */
+  penSeen?: boolean;
 };
 
 type State = { children: Child[]; active: string | null; settings: Settings };
@@ -134,6 +141,13 @@ export function logMinute() {
 }
 
 /* ---------- practice: things missed come back on a later day ---------- */
+/** Saves a journal page to the active child's portfolio (the last 300 are kept). */
+export function addJournal(e: Omit<JournalEntry, 'id' | 'day'>) {
+  const c = activeChild(); if (!c) return;
+  const entry: JournalEntry = { ...e, id: Math.random().toString(36).slice(2, 10), day: today() };
+  updateChild(c.id, { portfolio: [...(c.portfolio ?? []), entry].slice(-300) });
+}
+
 export function recordMiss(course: string, key: string, item: any, skill?: string) {
   const c = activeChild(); if (!c) return;
   const list = (c.review[course] ?? []).filter(r => r.key !== key);

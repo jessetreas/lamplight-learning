@@ -83,7 +83,7 @@ export function VisualView({ v, max = 1 }: { v: Visual; max?: number }) {
       const w = 760 * s, n = Math.round((v.to - v.from) / v.step), dx = w / n, y = 60 * s;
       return <Svg width={w + 40 * s} height={110 * s}>
         <Line x1={20 * s} y1={y} x2={w + 20 * s} y2={y} stroke={ink} strokeWidth={4 * s} />
-        {Array.from({ length: n + 1 }, (_, i) => { const x = 20 * s + i * dx, val = +(v.from + i * v.step).toFixed(2), hit = v.mark !== undefined && Math.abs(val - v.mark) < 1e-6; return <G key={i}><Line x1={x} y1={y - 12 * s} x2={x} y2={y + 12 * s} stroke={ink} strokeWidth={3 * s} /><SvgText x={x} y={y + 42 * s} fontSize={22 * s} fontWeight="700" fill={hit ? p.deep : ink} textAnchor="middle">{String(val)}</SvgText>{hit && <Circle cx={x} cy={y} r={11 * s} fill={p.main} />}</G>; })}
+        {Array.from({ length: n + 1 }, (_, i) => { const x = 20 * s + i * dx, val = +(v.from + i * v.step).toFixed(2), hit = v.mark !== undefined && Math.abs(val - v.mark) < 1e-6; return <G key={i}><Line x1={x} y1={y - 12 * s} x2={x} y2={y + 12 * s} stroke={ink} strokeWidth={3 * s} /><SvgText x={x} y={y + 42 * s} fontSize={22 * s} fontWeight="700" fill={hit ? p.deep : ink} textAnchor="middle">{v.labels?.[i] ?? String(val)}</SvgText>{hit && <Circle cx={x} cy={y} r={11 * s} fill={p.main} />}</G>; })}
         {(v.jumps ?? []).map((j, i) => { const x0 = 20 * s + ((j - v.from) / v.step) * dx, x1 = x0 + dx; return <Path key={'j' + i} d={`M${x0} ${y - 6 * s} Q${(x0 + x1) / 2} ${y - 50 * s} ${x1} ${y - 6 * s}`} stroke={p.deep} strokeWidth={3 * s} fill="none" />; })}
       </Svg>;
     }
@@ -98,6 +98,14 @@ export function VisualView({ v, max = 1 }: { v: Visual; max?: number }) {
       </View>;
     }
     case 'shape': return <ShapePic name={v.shape} size={190 * s} color={p.main} ink={ink} />;
+    case 'position': {
+      const E = (e: string, extra: object = {}) => <Text style={[{ fontSize: 86 * s }, extra]}>{e}</Text>;
+      if (v.where === 'beside') return <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 * s }}>{E(v.a)}{E(v.b)}</View>;
+      if (v.where === 'above') return <View style={{ alignItems: 'center' }}>{E(v.a)}{E(v.b, { marginTop: -10 * s })}</View>;
+      if (v.where === 'below') return <View style={{ alignItems: 'center' }}>{E(v.b)}{E(v.a, { marginTop: -10 * s })}</View>;
+      if (v.where === 'inside') return <View style={{ alignItems: 'center', justifyContent: 'center' }}>{E(v.b, { fontSize: 150 * s })}<Text style={{ position: 'absolute', fontSize: 52 * s, top: 46 * s }}>{v.a}</Text></View>;
+      return <View style={{ alignItems: 'center', justifyContent: 'center' }}>{E(v.a, { fontSize: 70 * s, position: 'absolute', top: -14 * s, left: 46 * s, opacity: 0.9 })}{E(v.b, { fontSize: 120 * s })}</View>;
+    }
     case 'big':
       return <Text style={{ fontFamily: v.font === 'round' ? F.bubble : v.font === 'math' ? F.bubble : F.read, fontSize: (v.text.length > 14 ? 54 : v.text.length > 8 ? 72 : 96) * s, color: ink, textAlign: 'center' }}>{v.text}</Text>;
     case 'vertical': {
@@ -140,6 +148,8 @@ export function ShapePic({ name, size, color, ink }: { name: string; size: numbe
     octagon: <Polygon points={reg(8, Math.PI / 8)} fill={color} stroke={ink} strokeWidth={sw} />,
     rhombus: <Polygon points={`${m},${S * 0.04} ${S * 0.8},${m} ${m},${S * 0.96} ${S * 0.2},${m}`} fill={color} stroke={ink} strokeWidth={sw} />,
     trapezoid: <Polygon points={`${S * 0.25},${S * 0.25} ${S * 0.75},${S * 0.25} ${S * 0.96},${S * 0.75} ${S * 0.04},${S * 0.75}`} fill={color} stroke={ink} strokeWidth={sw} />,
+    parallelogram: <Polygon points={`${S * 0.3},${S * 0.25} ${S * 0.96},${S * 0.25} ${S * 0.7},${S * 0.75} ${S * 0.04},${S * 0.75}`} fill={color} stroke={ink} strokeWidth={sw} />,
+    kite: <Polygon points={`${m},${S * 0.04} ${S * 0.8},${S * 0.35} ${m},${S * 0.96} ${S * 0.2},${S * 0.35}`} fill={color} stroke={ink} strokeWidth={sw} />,
     oval: <Path d={`M${m} ${S * 0.18} a${S * 0.46} ${S * 0.32} 0 1 0 0.1 0z`} fill={color} stroke={ink} strokeWidth={sw} />,
     star: <Polygon points={Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + (i / 10) * Math.PI * 2, r = i % 2 ? S * 0.2 : S * 0.46; return `${m + Math.cos(a) * r},${m + Math.sin(a) * r}`; }).join(' ')} fill={color} stroke={ink} strokeWidth={sw} />,
     heart: <Path d={`M${m} ${S * 0.85} C${S * 0.05} ${S * 0.5} ${S * 0.15} ${S * 0.1} ${m} ${S * 0.3} C${S * 0.85} ${S * 0.1} ${S * 0.95} ${S * 0.5} ${m} ${S * 0.85}Z`} fill={color} stroke={ink} strokeWidth={sw} />,
@@ -149,5 +159,6 @@ export function ShapePic({ name, size, color, ink }: { name: string; size: numbe
     cone: <G><Polygon points={`${m},${S * 0.08} ${S * 0.8},${S * 0.8} ${S * 0.2},${S * 0.8}`} fill={color} stroke={ink} strokeWidth={sw} /><Path d={`M${S * 0.2} ${S * 0.8} a${S * 0.3} ${S * 0.09} 0 0 0 ${S * 0.6} 0`} fill={color} stroke={ink} strokeWidth={sw} /></G>,
     pyramid: <G><Polygon points={`${m},${S * 0.08} ${S * 0.9},${S * 0.75} ${S * 0.5},${S * 0.9} ${S * 0.1},${S * 0.75}`} fill={color} stroke={ink} strokeWidth={sw} /><Line x1={m} y1={S * 0.08} x2={S * 0.5} y2={S * 0.9} stroke={ink} strokeWidth={sw} /></G>,
   };
-  return <Svg width={S} height={S}>{body[name] ?? body.circle}</Svg>;
+  const [base, axis] = name.split('|');
+  return <Svg width={S} height={S}>{body[base] ?? body.circle}{axis === 'v' && <Line x1={m} y1={0} x2={m} y2={S} stroke={ink} strokeWidth={sw} strokeDasharray={`${sw * 3} ${sw * 2}`} />}{axis === 'h' && <Line x1={0} y1={m} x2={S} y2={m} stroke={ink} strokeWidth={sw} strokeDasharray={`${sw * 3} ${sw * 2}`} />}{axis === 'd' && <Line x1={0} y1={0} x2={S} y2={S} stroke={ink} strokeWidth={sw} strokeDasharray={`${sw * 3} ${sw * 2}`} />}</Svg>;
 }

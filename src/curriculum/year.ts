@@ -20,7 +20,7 @@ function earlier(weeks: Week[], i: number, n: number): Item[] {
   for (let k = 0; k < n; k++) {
     const src = older.length && k % 3 === 2 ? older : recent;
     const w = src[Math.floor(Math.random() * src.length)];
-    const pool = w.make(2).filter(it => it.k !== 'passage' && it.k !== 'story' && !('passage' in it && (it as any).passage));
+    const pool = w.make(2).filter(it => it.k !== 'passage' && it.k !== 'story' && it.k !== 'journal' && it.k !== 'teach' && !('passage' in it && (it as any).passage));
     if (pool.length) out.push(pool[Math.floor(Math.random() * pool.length)]);
   }
   return out;
@@ -41,12 +41,12 @@ export function yearCourse(subject: SubjectId, grade: Grade, title: string, pref
         lv(2, names[1], () => w.make(2)),
         lv(3, names[2], () => w.make(3)),
         lv(4, `Review: ${w.title}`, () => {
-          const own = w.make(2).filter(it => it.k !== 'passage' && it.k !== 'story' && !(it as any).passage);
+          const own = w.make(2).filter(it => it.k !== 'passage' && it.k !== 'story' && it.k !== 'journal' && !(it as any).passage);
           const mine = sample(own.length ? own : w.make(2), 5);
           return shuffle([...mine, ...earlier(weeks, i, 4)]);
         }),
         lv(5, `Week ${n} check`, () => {
-          const parts = [w.make(1), w.make(3)].flat().filter(it => it.k !== 'passage' && it.k !== 'story' && !(it as any).passage);
+          const parts = [w.make(1), w.make(3)].flat().filter(it => it.k !== 'passage' && it.k !== 'story' && it.k !== 'journal' && it.k !== 'teach' && !(it as any).passage);
           const base = parts.length >= 6 ? sample(parts, 7) : w.make(3);
           return shuffle([...base, ...earlier(weeks, i, 3)]);
         }),

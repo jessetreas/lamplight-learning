@@ -21,7 +21,8 @@ export type Visual =
   | { v: 'coins'; coins: ('p' | 'n' | 'd' | 'q' | 'h')[] }
   | { v: 'fraction'; num: number; den: number; shape: 'pie' | 'bar' }
   | { v: 'array'; rows: number; cols: number; e?: string }
-  | { v: 'numberline'; from: number; to: number; step: number; mark?: number; jumps?: number[] }
+  | { v: 'numberline'; from: number; to: number; step: number; mark?: number; jumps?: number[]; labels?: string[] }
+  | { v: 'position'; a: string; b: string; where: 'above' | 'below' | 'beside' | 'inside' | 'behind' }   // a picture placed by another
   | { v: 'bars'; labels: string[]; values: number[]; title: string }     // bar graph
   | { v: 'shape'; shape: string }                                        // a named 2D/3D shape
   | { v: 'big'; text: string; font?: 'read' | 'round' | 'math' }         // a big word, number or expression
@@ -42,7 +43,9 @@ export type Item =
   /** Read a word or sentence out loud. */
   | { k: 'speak'; word: string; sentence?: string; soundsLike?: string[] }
   /** Trace or write letters, numbers or words. */
-  | { k: 'write'; text: string; mode: 'trace' | 'fade' | 'free'; say: string; cursive?: boolean }
+  | { k: 'write'; text: string; mode: 'trace' | 'fade' | 'free'; say: string; cursive?: boolean; /** show the model to copy above the lines in free mode */ show?: boolean }
+  /** Write freely on lined paper (pen or keyboard). Saved to the child's portfolio for grown-ups; not marked wrong. */
+  | { k: 'journal'; prompt: string; say: string; lines?: number; minWords?: number; ideas?: string[]; cursive?: boolean }
   /** Tap every card that fits. */
   | { k: 'hunt'; say: string; label: string; cards: { e: string; name: string; yes: boolean }[] }
   /** Listen, then drag pictures into the order they happened (kindergarten to 2nd grade only). */

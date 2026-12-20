@@ -1,14 +1,16 @@
 // Lamplight: routes between setup, the child's home, a subject's year, a lesson, the placement
 // check and the parent area. Everything a child does is saved on the device.
 import React, { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { StatusBar } from 'expo-status-bar';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useFonts, Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold } from '@expo-google-fonts/fredoka';
 import { Andika_700Bold } from '@expo-google-fonts/andika';
 import * as Notifications from 'expo-notifications';
 import { SubjectId } from './src/core/types';
-import { loadProfiles, logMinute, useProfiles } from './src/core/profile';
+import { addChild, getState, loadProfiles, logMinute, setSettings, useProfiles } from './src/core/profile';
+import { WORLDS } from './src/core/worlds';
 import { registerText, setVoice, stopVoice } from './src/core/voice';
 import { stopListening } from './src/listen';
 import { LINES } from './src/data/more';
@@ -22,7 +24,6 @@ import Placement from './src/screens/Placement';
 import Parent from './src/screens/Parent';
 import Gate from './src/screens/Gate';
 import Runner from './src/play/Runner';
-import Write from './src/screens/Write';
 import Draw from './src/screens/Draw';
 import { Frame } from './src/ui/Frame';
 
@@ -32,6 +33,23 @@ type Route =
   | { name: 'home' } | { name: 'map'; subject: SubjectId } | { name: 'play'; subject: SubjectId; levelId: string; from: 'home' | 'map' }
   | { name: 'place'; subject: SubjectId } | { name: 'gate' } | { name: 'parent' } | { name: 'addChild' };
 
+/** Web preview for checking screens: ?preview&grade=2&subject=writing&i=5 opens that station directly. Never runs on a device. */
+function devPreview(setRoute: (r: Route) => void) {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+  const q = new URLSearchParams(window.location.search);
+  if (!q.has('preview')) return;
+  const grade = Number(q.get('grade') ?? 0) as any;
+  if (!getState().children.length) addChild({ name: q.get('name') ?? 'Ava', grade, world: (q.get('world') ?? WORLDS[0].id) as any, voice: 'grace', plan: { path: 'comprehensive', subjects: {}, daysPerWeek: 5, free: true } });
+  setSettings({ setup: true, ...(q.get('tool') ? { tool: q.get('tool') as any } : {}) });
+  const subject = q.get('subject') as SubjectId | null;
+  const child = getState().children[0];
+  if (subject) {
+    const list = stations(child, subject).list;
+    const lv = list[Number(q.get('i') ?? 0)]?.level;
+    if (lv) setRoute({ name: 'play', subject, levelId: lv.id, from: 'home' });
+  }
+}
+
 export default function App() {
   useKeepAwake();
   const [fonts] = useFonts({ Fredoka_500Medium, Fredoka_600SemiBold, Fredoka_700Bold, Andika_700Bold });
@@ -39,7 +57,7 @@ export default function App() {
   const [route, setRoute] = useState<Route>({ name: 'home' });
   const { child, children, settings } = useProfiles();
 
-  useEffect(() => { loadProfiles().then(() => { setReady(true); refreshAccess().catch(() => {}); }); }, []);
+  useEffect(() => { loadProfiles().then(() => { devPreview(setRoute); setReady(true); refreshAccess().catch(() => {}); }); }, []);
   useEffect(() => { if (child) setVoice(child.voice).catch(() => {}); }, [child?.id, child?.voice]);
   useEffect(() => {
     const t = setInterval(() => { if (AppState.currentState === 'active') logMinute(); }, 60000);
@@ -68,14 +86,14 @@ export default function App() {
     else {
       const first = level.make()[0];
       const props = { key: route.levelId, courseId: route.subject, level, title: level.title, onBack: back, onHome: home };
-      screen = first?.k === 'write' ? <Write {...props} /> : first?.k === 'draw' ? <Draw {...props} /> : <Runner {...props} onNext={(id: string) => go({ name: 'play', subject: route.subject, levelId: id, from: route.from })} />;
+      screen = first?.k === 'draw' ? <Draw {...props} /> : <Runner {...props} onNext={(id: string) => go({ name: 'play', subject: route.subject, levelId: id, from: route.from })} />;
     }
   } else screen = <Home onSubject={x => go({ name: 'map', subject: x })} onPlay={(x, id) => go({ name: 'play', subject: x, levelId: id, from: 'home' })} onPlace={x => go({ name: 'place', subject: x })} onGrownups={() => go({ name: 'gate' })} />;
 
   return (
-    <View style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }}>
       <StatusBar hidden />
       {screen}
-    </View>
+    </GestureHandlerRootView>
   );
 }

@@ -10,6 +10,8 @@ import { Frame } from '../ui/Frame';
 import { useWorld } from '../ui/worldArt';
 import { VisualView } from './Visual';
 import StoryPlay from '../screens/StoryPlay';
+import WritePad from './WritePad';
+import JournalPad from './JournalPad';
 import { MicRow } from '../screens/common';
 import type { Item, Level } from '../core/types';
 import { activeChild, clearReview, finishLevel, PASS, recordMiss, reviewFor, starsFor } from '../core/profile';
@@ -60,7 +62,7 @@ export default function Runner({ courseId, level, title, onBack, onHome, check, 
     if (it?.k === 'passage') setPassage(it);
   }, [pos, round]);
 
-  const scored = (i: Item) => i.k !== 'passage' && i.k !== 'teach';
+  const scored = (i: Item) => i.k !== 'passage' && i.k !== 'teach' && i.k !== 'journal';
   const total = items.filter(scored).length;
 
   const next = () => {
@@ -88,7 +90,7 @@ export default function Runner({ courseId, level, title, onBack, onHome, check, 
   const wrong = async (after: string[] = []) => {
     if (check) { if (got) return; setGot(true); check.onAnswer(false); await sayAll(['Okay!']); return next(); }
     shake(); setMiss(m => m + 1); setMistakes(m => m + 1);
-    if (it.k !== 'passage' && it.k !== 'story') recordMiss(courseId, keyOf(it), it, level.id.split(':')[0]);
+    if (it.k !== 'passage' && it.k !== 'story' && it.k !== 'journal') recordMiss(courseId, keyOf(it), it, level.id.split(':')[0]);
     await sayAll([TRY[miss % TRY.length], ...after]);
   };
 
@@ -108,6 +110,8 @@ export default function Runner({ courseId, level, title, onBack, onHome, check, 
   else if (it.k === 'speak') body = <SpeakItem {...common} it={it} next={next} />;
   else if (it.k === 'passage') body = <PassageItem it={it} onNext={next} />;
   else if (it.k === 'teach') body = <TeachCard it={it} onDone={next} />;
+  else if (it.k === 'write') body = <WritePad key={pos + '-' + round} {...common} it={it} />;
+  else if (it.k === 'journal') body = <JournalPad key={pos + '-' + round} {...common} it={it} />;
   else if (it.k === 'story') body = (
     <View style={{ flex: 1, paddingLeft: 210 * s, paddingTop: 14 * s, paddingBottom: 8 * s }}>
       <StoryPlay key={pos + '-' + round} story={toStory(it)} onMiss={() => { shake(); setMistakes(m => m + 1); }} onDone={() => right([])} />

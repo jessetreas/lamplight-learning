@@ -3,6 +3,8 @@
 // the same choice twice, NaN or "undefined" in text, empty levels, and courses short of a full year.
 import { Course, Item } from '../src/core/types';
 import { ALL_COURSES } from '../src/curriculum';
+import { glyph } from '../src/draw/letters';
+import { cursiveSupports } from '../src/draw/cursive';
 
 const RUNS = Number(process.env.RUNS ?? 25);
 let fails = 0, items = 0;
@@ -49,6 +51,15 @@ for (const c of ALL_COURSES) {
           if (!it.answer.length) bad(c, lv.id, 'empty tiles answer');
           const pool = [...it.tiles];
           for (const a of it.answer) { const i = pool.indexOf(a); if (i < 0) { bad(c, lv.id, 'answer tile missing', it); break; } pool.splice(i, 1); }
+        } else if (it.k === 'write') {
+          if (!it.text.trim() || !it.say.trim()) bad(c, lv.id, 'empty writing item', it);
+          if (it.cursive ? !cursiveSupports(it.text) : [...it.text].some(ch => ch !== ' ' && !glyph(ch))) bad(c, lv.id, 'writing has a letter with no strokes', it);
+          // print: one cell per letter must fit the lines; long sentences belong in cursive or the journal
+          if (!it.cursive && it.text.length > 14) bad(c, lv.id, 'print line too long to write', it.text);
+          if (it.cursive && it.text.length > 26) bad(c, lv.id, 'cursive line too long to write', it.text);
+          if (it.mode === 'free' && !it.cursive && /[^A-Za-z0-9 ]/.test(it.text)) bad(c, lv.id, 'free print with marks', it.text);
+        } else if (it.k === 'journal') {
+          if (!it.prompt.trim() || !it.say.trim()) bad(c, lv.id, 'empty journal prompt', it);
         } else if (it.k === 'hunt') {
           if (!it.cards.some(x => x.yes)) bad(c, lv.id, 'hunt with nothing to find', it);
         }

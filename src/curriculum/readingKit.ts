@@ -4,6 +4,7 @@
 import { Item, mc, one, pick, shuffle } from '../core/types';
 import { Pa, Q, passageBlock } from './bibleKit';
 import { Day, Week } from './year';
+import { focusItems, focusTags, focusTeach } from './readingSkills';
 
 export const R = (id: string, title: string, text: string, qs: Q[], ref = ''): Pa => ({ id, title, ref, text, qs });
 
@@ -48,17 +49,19 @@ const DRILLS: Record<string, (() => Item)[]> = {
 export const drill = (kinds: string[]): Item => one(DRILLS[one(kinds)])();
 
 /** A reading week: day 1 reads the story, day 2 adds skill drills, day 3 re-reads and reads aloud. */
-export function readWeek(p: Pa, kinds: string[], readAloud = true): Week {
+export function readWeek(p: Pa, kinds: string[], readAloud = true, focus?: string): Week {
   const words = [...new Set((p.text.match(/[A-Za-z]{4,9}/g) ?? []).map(w => w.toLowerCase()))];
+  const teach = focus ? [focusTeach(focus)] : [];
+  const skill = (n: number) => (focus ? focusItems(focus, n) : []);
   return {
-    title: p.title, tags: ['reading'],
+    title: p.title, tags: ['reading', ...(focus ? focusTags(focus) : [])],
     days: [p.title, `Think about it: ${p.title}`, `Read it again: ${p.title}`],
     make: (d: Day) => {
       const block = passageBlock(p);
-      if (d === 1) return block;
-      if (d === 2) return [...block, drill(kinds), drill(kinds)];
+      if (d === 1) return [...teach, ...block];
+      if (d === 2) return [...block, ...skill(3), drill(kinds)];
       const speak: Item[] = readAloud && words.length ? pick(words, 2).map(w => ({ k: 'speak', word: w })) : [];
-      return [...block, ...speak, drill(kinds)];
+      return [...block, ...speak, ...skill(2), drill(kinds)];
     },
   };
 }
