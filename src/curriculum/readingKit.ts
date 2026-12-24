@@ -50,7 +50,7 @@ export const drill = (kinds: string[]): Item => one(DRILLS[one(kinds)])();
 
 /** A reading week: day 1 reads the story, day 2 adds skill drills, day 3 re-reads and reads aloud. */
 export function readWeek(p: Pa, kinds: string[], readAloud = true, focus?: string): Week {
-  const words = [...new Set((p.text.match(/[A-Za-z]{4,9}/g) ?? []).map(w => w.toLowerCase()))];
+  const words = [...new Set((p.text.match(/(?<![A-Za-z'’])[A-Za-z]{4,9}(?![A-Za-z'’])/g) ?? []).map(w => w.toLowerCase()))];
   const teach = focus ? [focusTeach(focus)] : [];
   const skill = (n: number) => (focus ? focusItems(focus, n) : []);
   return {
