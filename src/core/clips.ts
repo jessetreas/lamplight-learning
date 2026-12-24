@@ -43,7 +43,7 @@ export const mathWords = (t: string) => !/\d/.test(t) ? t : t
   .replace(/\b(\d+)\/(\d+)\b/g, (m, a, b) => (DEN[b] ? `${a} ${DEN[b][a === '1' ? 0 : 1]}` : `${a} over ${b}`))
   .replace(/\s*÷\s*/g, ' divided by ').replace(/\s*×\s*/g, ' times ')
   .replace(/(\d)\s*[−–]\s*(?=\d)/g, '$1 minus ').replace(/(\d)\s*\+\s*(?=\d)/g, '$1 plus ')
-  .replace(/\s*=\s*\?/g, ' equals what?').replace(/(\d)\s*=\s*/g, '$1 equals ')
+  .replace(/\s*\+\s*\?$/, ' plus what number?').replace(/\s*=\s*\?/g, ' equals what?').replace(/(\d)\s*=\s*/g, '$1 equals ')
   .replace(/\s\+\s/g, ' plus ').replace(/\s[−–]\s/g, ' minus ');
 export const spokenText = (text: string) => normalize(mathWords(text).replace(EMOJI, e => EMOJI_SAY[e.replace(/\uFE0F/g, '')] ?? '')
   .replace(/_{2,}/g, 'blank').replace(/([.?!])\1+/g, '$1').replace(/\.{2,}/g, '.'));
@@ -56,7 +56,8 @@ export function sentences(text: string) {
     const ch = t[i]; cur += ch;
     if (ch === '"' || ch === '\u201C' || ch === '\u201D') inQ = ch === '\u201C' ? true : ch === '\u201D' ? false : !inQ;
     const end = /[.?!]/.test(ch) || ((ch === '"' || ch === '\u201D') && /[.?!]/.test(t[i - 1] ?? ''));
-    if (end && !inQ && t[i + 1] === ' ' && /["\u201CA-Z0-9]/.test(t[i + 2] ?? '')) { out.push(cur.trim()); cur = ''; i++; }
+    const title = ch === '.' && /(?:^|[\s"“(])(?:Mr|Mrs|Ms|Dr|St)\.$/.test(cur);   // "Mr. Gray" is one breath, not two sentences
+    if (end && !title && !inQ && t[i + 1] === ' ' && /["\u201CA-Z0-9]/.test(t[i + 2] ?? '')) { out.push(cur.trim()); cur = ''; i++; }
   }
   if (cur.trim()) out.push(cur.trim());
   return out;

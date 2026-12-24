@@ -183,15 +183,15 @@ function toStory(it: Extract<Item, { k: 'story' }>) {
 type P<T> = { it: T; onRight: (after?: string[]) => void; onWrong: (after?: string[]) => void; miss: number; got: boolean; busy: boolean };
 
 /* ---------- the question card ---------- */
-function Prompt({ text, visual, sayIt, children, onLook, fill }: { text?: string; visual?: Item extends any ? any : never; sayIt: string; children?: React.ReactNode; onLook?: () => void; /** take the width it is given (next to a keypad) */ fill?: boolean }) {
+function Prompt({ text, visual, sayIt, children, onLook, fill }: { text?: string; visual?: Item extends any ? any : never; sayIt: string | string[]; children?: React.ReactNode; onLook?: () => void; /** take the width it is given (next to a keypad) */ fill?: boolean }) {
   const s = useScale();
   const { p } = useWorld();
   const long = (text?.length ?? 0) > 70;
   return (
-    <Pop k={sayIt}>
+    <Pop k={String(sayIt)}>
       <View style={{ width: fill ? undefined : 860 * s, alignSelf: fill ? 'stretch' : 'center', marginLeft: fill ? 0 : 120 * s, marginTop: 14 * s, backgroundColor: 'rgba(255,255,255,0.96)', borderRadius: 40 * s, borderWidth: 6 * s, borderColor: '#fff', paddingVertical: 18 * s, paddingHorizontal: 26 * s, alignItems: 'center', gap: 14 * s, shadowColor: p.deep, shadowOpacity: 0.22, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 * s, alignSelf: 'stretch' }}>
-          <Btn3D onPress={() => say(sayIt)} color="#fff" shade={p.soft} w={74 * s} h={68 * s} round><Speaker size={38 * s} color={p.deep} /></Btn3D>
+          <Btn3D onPress={() => (Array.isArray(sayIt) ? sayAll(sayIt) : say(sayIt))} color="#fff" shade={p.soft} w={74 * s} h={68 * s} round><Speaker size={38 * s} color={p.deep} /></Btn3D>
           {!!text && <Text style={{ flex: 1, fontFamily: F.read, fontSize: (long ? 28 : 36) * s, lineHeight: (long ? 38 : 46) * s, color: p.ink }}>{text}</Text>}
           {onLook && <Btn3D onPress={onLook} color={p.accent} shade={p.deep} w={150 * s} h={64 * s}><Text style={{ fontFamily: F.bubble, color: '#fff', fontSize: 22 * s }}>📖 Look back</Text></Btn3D>}
         </View>
@@ -316,7 +316,7 @@ function TilesItem({ it, onRight, onWrong, miss, got, busy }: P<Extract<Item, { 
   const slot = words ? 0 : Math.min(120, 700 / Math.max(it.answer.length, 3));
   return (
     <View style={{ flex: 1 }}>
-      <Prompt text={shownText(it)} visual={it.visual} sayIt={it.hear ? it.say + ' ' + it.hear : it.say}>
+      <Prompt text={shownText(it)} visual={it.visual} sayIt={it.hear ? [it.say, it.hear] : it.say}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 * s, minHeight: 90 * s }}>
           {it.answer.map((a, i) => words ? (
             <View key={i} style={{ paddingHorizontal: 16 * s, height: 72 * s, minWidth: 90 * s, borderRadius: 18 * s, borderWidth: 4 * s, borderStyle: i < filled ? 'solid' : 'dashed', borderColor: i < filled ? '#3fcf9a' : p.main, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' }}>

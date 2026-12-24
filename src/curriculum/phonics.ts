@@ -58,9 +58,11 @@ const rhyme = (p: Pattern): Item | null => {
   return mc(`Which word rhymes with ${a}?`, b, otherWords(p, 2), { read: a });
 };
 const readAloud = (p: Pattern): Item => ({ k: 'speak', word: clean(one(p.words)) });
+// Patterns that are not letters get their own wording (not "with soft or c or g").
+const HUNT: Record<string, string> = { 'soft c g': 'Tap every word with a soft c or g.', "'": 'Tap every contraction.', 'two words': 'Tap every word made of two words.', syllables: 'Tap words with two syllables.' };
 const focusHunt = (p: Pattern): Item | null => {
   if (!p.focus || p.grade > 2) return null;
-  return { k: 'hunt', say: `Tap every word with ${p.focus.split(' ').join(' or ')}.`, label: p.focus, cards: shuffle([...pick(p.words, 3).map(w => ({ e: w, name: w, yes: true })), ...otherWords(p, 3).map(w => ({ e: w, name: w, yes: false }))]) };
+  return { k: 'hunt', say: HUNT[p.focus] ?? `Tap every word with ${p.focus.split(' ').join(' or ')}.`, label: p.focus, cards: shuffle([...pick(p.words, 3).map(w => ({ e: w, name: w, yes: true })), ...otherWords(p, 3).map(w => ({ e: w, name: w, yes: false }))]) };
 };
 const missing = (p: Pattern): Item | null => {
   const foci = (p.focus ?? '').split(' ').filter(f => /^[a-z]{2,4}$/.test(f));

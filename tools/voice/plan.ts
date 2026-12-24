@@ -28,4 +28,4 @@ writeFileSync(`/home/claude/rec/need_g${G}.json`,JSON.stringify(L)); writeFileSy
 console.log('total',first.size,'alias',Object.keys(alias).length,'need',L.length,L.reduce((a,x)=>a+x.text.length,0));
 let cum=0,cn=0;for(let w=1;w<=40;w++){const q=L.filter(x=>x.w===w);if(!q.length)continue;cum+=q.reduce((a,x)=>a+x.text.length,0);cn+=q.length;console.log(w,q.length,cn,cum)}
 const by:any={};for(const x of L){by[x.s]??=[0,0];by[x.s][0]++;by[x.s][1]+=x.text.length}console.log(by);
-for(let i=0;i<L.length;i+=Math.floor(L.length/45))console.log(L[i].w,L[i].s,'|',L[i].key);
+for(let i=0;i<L.length;i+=Math.max(1,Math.floor(L.length/45)))console.log(L[i].w,L[i].s,'|',L[i].key);
